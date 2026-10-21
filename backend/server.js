@@ -10,4 +10,38 @@ app.get('/api/status', (req, res) => {
   res.json({ message: 'Hello, World! Backend do Mini-Rust Compiler ativo!' });
 });
 
-app.listen(PORT, () => console.log(`Backend rodando na porta ${PORT}`));
+app.post('/api/analyze', (req, res) => {
+  const { code } = req.body;
+
+  if (typeof code !== 'string' || !code.trim()) {
+    return res.status(400).json({ message: 'Código não fornecido ou inválido' });
+  }
+
+  const lines = code.trim().split('\n').length;
+  const chars = code.length;
+
+  res.json({
+    status: 'success',
+    message: 'Análise simulada concluída (endpoint placeholder)',
+    stats: {
+      lines,
+      characters: chars
+    },
+    receivedCode: code
+  });
+});
+
+app.use((error, req, res, next) => {
+  if (error.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: 'A requisição deve conter um JSON válido' });
+  }
+
+  console.error('Erro inesperado no servidor:', error);
+  return res.status(500).json({ message: 'Não foi possível processar a solicitação' });
+});
+
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`Backend rodando na porta ${PORT}`));
+}
+
+module.exports = app;

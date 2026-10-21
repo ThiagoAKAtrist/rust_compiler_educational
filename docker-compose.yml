@@ -3,10 +3,16 @@ services:
     build: ./backend
     ports:
       - "5000:5000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:5000/api/status', (res) => process.exit(res.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   frontend:
     build: ./frontend
     ports:
       - "8080:5173"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy

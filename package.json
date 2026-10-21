@@ -1,0 +1,7 @@
+{
+  "name": "rust-compiler-educational",
+  "private": true,
+  "scripts": {
+    "test:record": "node scripts/record-tests.js"
+  }
+}

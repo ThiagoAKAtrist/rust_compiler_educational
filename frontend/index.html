@@ -3,24 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mini-Rust Visualizer</title>
-  <style>
-    body { font-family: sans-serif; display: grid; place-content: center; min-height: 100vh; background: #0f172a; color: #f8fafc; margin: 0; }
-    .card { background: #1e293b; padding: 2rem; border-radius: 8px; border: 1px solid #334155; text-align: center; }
-    .status { color: #38bdf8; font-weight: bold; margin-top: 1rem; }
-  </style>
+  <title>Mini-Rust Compiler Visualizer</title>
 </head>
 <body>
-  <div class="card">
-    <h1>Mini-Rust Compiler Visualizer</h1>
-    <p>Software Educacional de Compiladores</p>
-    <div id="status" class="status">Conectando ao backend...</div>
-  </div>
-  <script>
-    fetch('http://localhost:5000/api/status')
-      .then(res => res.json())
-      .then(data => { document.getElementById('status').innerText = data.message; })
-      .catch(() => { document.getElementById('status').innerText = 'Erro ao conectar ao Backend.'; });
-  </script>
+  <div id="app"></div>
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>

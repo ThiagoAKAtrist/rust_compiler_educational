@@ -220,12 +220,77 @@ describe('Code Input and Editing', () => {
         tokens: ['fn', 'main', '(', ')', '{', 'let', 'x', '=', '10', ';', '}'] 
       })
     })
-    
+
     fireEvent.input(textarea, { target: { value: 'fn main() { let x = 10; }' } })
     fireEvent.click(button)
     
     await waitFor(() => {
-      expect(screen.getByText(/tokens/i)).toBeInTheDocument()
+      expect(screen.getByRole('table')).toBeInTheDocument()
+    })
+  })
+
+  it('should display a didactic token table with categories and positions', async () => {
+    const textarea = screen.getByPlaceholderText('Digite ou cole seu código Mini-Rust aqui...')
+    const button = screen.getByRole('button', { name: /analisar código/i })
+
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({
+        message: 'Análise léxica concluída',
+        success: true,
+        tokens: [
+          { tipo: 'PALAVRA_RESERVADA', lexema: 'let', linha: 1, coluna: 1 },
+          { tipo: 'LITERAL_INTEIRO', lexema: '10', linha: 1, coluna: 9 }
+        ],
+        errors: []
+      })
+    })
+
+    fireEvent.input(textarea, { target: { value: 'let x = 10;' } })
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      expect(screen.getByRole('table')).toBeInTheDocument()
+      expect(screen.getAllByText('PALAVRA_RESERVADA')).not.toHaveLength(0)
+      expect(screen.getAllByText('LITERAL_INTEIRO')).not.toHaveLength(0)
+      expect(screen.getByText('Nenhum erro léxico encontrado.')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: /como ler o resultado/i })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: /código e sequência de tokens/i })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: /como ler o resultado/i }).parentElement)
+        .toHaveTextContent(/Token é a unidade reconhecida/i)
+      expect(screen.getByText('let x = 10;')).toBeInTheDocument()
+      expect(screen.getByText('→')).toBeInTheDocument()
+    })
+  })
+
+  it('should display lexical errors with their locations', async () => {
+    const textarea = screen.getByPlaceholderText('Digite ou cole seu código Mini-Rust aqui...')
+    const button = screen.getByRole('button', { name: /analisar código/i })
+
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({
+        message: 'Análise léxica concluída',
+        success: false,
+        tokens: [],
+        errors: [{
+          tipo: 'ERRO_LEXICO',
+          lexema: '@',
+          linha: 2,
+          coluna: 4,
+          mensagem: "Caractere não reconhecido: '@'"
+        }]
+      })
+    })
+
+    fireEvent.input(textarea, { target: { value: 'let x = @;' } })
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /erros léxicos \(1\)/i })).toBeInTheDocument()
+      expect(screen.getByText(/linha 2, coluna 4/i)).toBeInTheDocument()
+      expect(screen.getByText(/caractere não reconhecido/i)).toBeInTheDocument()
+      expect(screen.getByText('@')).toBeInTheDocument()
     })
   })
 

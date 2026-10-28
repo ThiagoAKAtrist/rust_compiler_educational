@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const { scan } = require('./lexer');
 const app = express();
 const PORT = 5000;
 
@@ -17,12 +18,16 @@ app.post('/api/analyze', (req, res) => {
     return res.status(400).json({ message: 'Código não fornecido ou inválido' });
   }
 
-  const lines = code.trim().split('\n').length;
+  const lines = code.split('\n').length;
   const chars = code.length;
+  const lexicalAnalysis = scan(code);
 
   res.json({
     status: 'success',
-    message: 'Análise simulada concluída (endpoint placeholder)',
+    message: 'Análise léxica concluída',
+    success: lexicalAnalysis.errors.length === 0,
+    tokens: lexicalAnalysis.tokens,
+    errors: lexicalAnalysis.errors,
     stats: {
       lines,
       characters: chars

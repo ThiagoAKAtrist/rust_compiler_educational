@@ -11,9 +11,9 @@ O **Mini-Rust Compiler Visualizer** é uma ferramenta educacional e interativa
 concebida para auxiliar estudantes de ciência da computação no aprendizado
 das etapas iniciais de construção de um compilador (*front-end*). Nesta etapa,
 a aplicação permite escrever trechos de Mini-Rust, selecionar exemplos, enviar
-o código ao backend e visualizar a confirmação do recebimento com estatísticas
-básicas. A análise léxica (tabela de *tokens*) e a análise sintática (Árvore
-Sintática Abstrata - AST) serão implementadas nas próximas etapas.
+o código ao backend e visualizar os tokens da análise léxica com suas
+categorias e posições. A análise sintática (Árvore Sintática Abstrata - AST)
+será implementada na próxima etapa.
 
 ---
 
@@ -27,10 +27,20 @@ Sintática Abstrata - AST) serão implementadas nas próximas etapas.
 aritméticas binárias. Nesta etapa, essas construções são aceitas como texto,
 sem validação por parser.
 
+O escopo léxico detalhado — incluindo palavras reservadas, identificadores,
+literais, operadores, delimitadores, comentários, espaços em branco e
+tratamento de caracteres inválidos — está documentado em
+[`docs/LEXICAL-SCOPE.md`](docs/LEXICAL-SCOPE.md). Esse documento é a
+referência para a implementação e os testes do scanner da terceira etapa.
+
 **Justificativa Didática e Técnica:**
 1. **Captura da Essência da Linguagem:** A distinção explícita entre `let` e `let mut` é um dos pilares da filosofia de segurança de memória do Rust. Incluir essa diferença no subconjunto inicial permitirá expor o aluno a esse conceito nas futuras fases léxica e sintática.
 2. **Redução da Carga Cognitiva no Front-End:** Ao omitir o sistema de *ownership*, *borrow checker*, inferência de tipos avançada e tempo de vida (*lifetimes*), reduz-se a complexidade da gramática a um nível LL(1) perfeitamente abordável em um ambiente educacional.
-3. **Viabilidade e Evolução Incremental:** Essa base mínima fornece os nós fundamentais da Árvore Sintática Abstrata (`ProgramNode`, `FunctionDeclNode`, `LetStmtNode`, `BinaryExprNode`), permitindo construir um visualizador interativo funcional na primeira iteração e expandir futuramente para estruturas de controle (`if/else`, `loop`).
+3. **Viabilidade e Evolução Incremental:** Essa base mínima foi escolhida para
+   futuramente representar nós como `ProgramNode`, `FunctionDeclNode`,
+   `LetStmtNode` e `BinaryExprNode`. Esses nós ainda não existem na aplicação:
+   nesta etapa, o sistema somente recebe o texto e exibe os tokens, deixando o
+   parser e a AST para etapas posteriores.
 
 ---
 
@@ -39,7 +49,7 @@ sem validação por parser.
 A aplicação é dividida em dois microsserviços conteinerizados via Docker:
 
 * **Frontend:** Interface Web construída com **Vite** e HTML5/CSS/JS estático, servindo como painel do playground interativo.
-* **Backend:** API REST desenvolvida em **Node.js com Express**, responsável nesta etapa por receber o código, validar a entrada e retornar estatísticas básicas. Os analisadores léxico e sintático serão adicionados posteriormente.
+* **Backend:** API REST desenvolvida em **Node.js com Express**, responsável por receber o código, validar a entrada e executar o scanner do subconjunto léxico. O parser e a AST serão adicionados posteriormente.
 * **Orquestração:** **Docker Compose**, garantindo que frontend e backend subam isoladamente e se comuniquem por rede interna.
 
 ## 🧪 Exemplos de Programas Disponíveis
@@ -146,26 +156,39 @@ O endpoint `POST http://localhost:5000/api/analyze` recebe JSON no formato:
 ```
 
 O campo `code` é obrigatório, deve ser uma string e não pode estar vazio ou
-conter apenas espaços em branco. O código é tratado como texto nesta etapa:
-o backend não executa o programa nem faz análise léxica ou sintática.
+conter apenas espaços em branco. O código é tratado como texto: o backend não
+executa o programa nem valida sua estrutura sintática.
 
 Para uma entrada válida, o backend responde com HTTP `200` e um JSON
-estruturado, preservando o texto recebido:
+estruturado, preservando o texto recebido e retornando os tokens e erros
+encontrados:
 
 ```json
 {
   "status": "success",
-  "message": "Análise simulada concluída (endpoint placeholder)",
+  "message": "Análise léxica concluída",
+  "success": true,
+  "tokens": [
+    {
+      "tipo": "PALAVRA_RESERVADA",
+      "lexema": "fn",
+      "linha": 1,
+      "coluna": 1
+    }
+  ],
+  "errors": [],
   "stats": {
-    "lines": 3,
-    "characters": 27
+    "lines": 1,
+    "characters": 12
   },
-  "receivedCode": "fn main() {\n  let x = 10;\n}"
+  "receivedCode": "fn main() {}"
 }
 ```
 
-`stats.lines` informa a quantidade de linhas e `stats.characters` a
-quantidade de caracteres do código enviado. Para campos ausentes, inválidos ou sem conteúdo, o endpoint responde HTTP
+Cada token contém `tipo`, `lexema`, `linha` e `coluna`. O campo `success` é
+`true` quando não há erros léxicos. Caracteres ou sequências inválidas são
+reportados em `errors`, sem impedir a continuação da tokenização. Para campos
+ausentes, inválidos ou sem conteúdo, o endpoint responde HTTP
 `400`:
 
 ```json
@@ -198,9 +221,66 @@ responde:
   }
   ```
 
-Os testes automatizados validam requisições válidas, preservação do código,
-respostas estruturadas, códigos HTTP para entradas inválidas, caracteres
-especiais e falhas de comunicação no frontend.
+O detalhamento das categorias reconhecidas e das regras do scanner está em
+[`docs/LEXICAL-SCOPE.md`](docs/LEXICAL-SCOPE.md). Os testes automatizados
+validam requisições válidas, tokens e posições, comentários, literais,
+preservação do código, erros léxicos, códigos HTTP para entradas inválidas,
+caracteres especiais e falhas de comunicação no frontend.
+
+Na interface, o resultado também explica a diferença entre token e lexema,
+mantém uma cópia do código analisado para comparação, mostra a sequência
+linear produzida pelo scanner e contabiliza os tokens por categoria. A tabela
+e a sequência usam rótulos textuais e bordas, além de cores, para que a
+compreensão não dependa apenas da percepção de cor.
+
+### Implementação do scanner
+
+O scanner foi implementado em JavaScript no módulo
+[`backend/lexer.js`](backend/lexer.js), sem dependências externas. Ele percorre
+o texto caractere a caractere, agrupa lexemas pela regra do maior lexema
+possível, atualiza linha e coluna, ignora espaços e comentários e acumula
+erros léxicos para continuar a análise. A escolha de uma implementação direta
+em JavaScript mantém o módulo pequeno, transparente para demonstração em aula
+e simples de testar com o mesmo runtime Node.js usado pela API. O endpoint
+Express chama `scan(code)` e incorpora seus `tokens` e `errors` na resposta.
+
+### Exemplo de entrada e saída do scanner
+
+Entrada:
+
+```rust
+fn main() {
+  let numero = 10;
+  let invalido = @;
+}
+```
+
+Trecho da saída JSON:
+
+```json
+{
+  "tokens": [
+    { "tipo": "PALAVRA_RESERVADA", "lexema": "fn", "linha": 1, "coluna": 1 },
+    { "tipo": "IDENTIFICADOR", "lexema": "main", "linha": 1, "coluna": 4 },
+    { "tipo": "PALAVRA_RESERVADA", "lexema": "let", "linha": 2, "coluna": 3 },
+    { "tipo": "IDENTIFICADOR", "lexema": "numero", "linha": 2, "coluna": 7 },
+    { "tipo": "LITERAL_INTEIRO", "lexema": "10", "linha": 2, "coluna": 16 }
+  ],
+  "errors": [
+    {
+      "tipo": "ERRO_LEXICO",
+      "lexema": "@",
+      "linha": 3,
+      "coluna": 18,
+      "mensagem": "Caractere não reconhecido: '@'"
+    }
+  ],
+  "success": false
+}
+```
+
+O erro não interrompe a tokenização: os tokens reconhecidos antes e depois do
+caractere inválido continuam disponíveis para a explicação didática.
 
 Os comandos de teste e os resultados registrados durante o desenvolvimento
 estão disponíveis em [`docs/TEST-RESULTS.md`](docs/TEST-RESULTS.md).
@@ -258,8 +338,8 @@ npm run test:record
 
 ### Resultado registrado
 
-Na última execução registrada, foram aprovados **24 testes do frontend** e
-**5 testes do backend**, sem reprovações. O build de produção do frontend
+Na última execução registrada, foram aprovados **26 testes do frontend** e
+**22 testes do backend**, sem reprovações. O build de produção do frontend
 também foi concluído com sucesso. O histórico compacto está em
 [`docs/test-results.jsonl`](docs/test-results.jsonl), e a descrição detalhada
 da cobertura e das verificações Docker está em
@@ -267,10 +347,10 @@ da cobertura e das verificações Docker está em
 
 ### Limitações conhecidas
 
-- O sistema ainda não executa análise léxica, análise sintática, análise
-  semântica ou geração de AST.
-- O endpoint `/api/analyze` realiza apenas validações iniciais e calcula
-  quantidade de linhas e caracteres.
+- O sistema ainda não executa análise sintática, análise semântica ou geração
+  de AST.
+- O scanner cobre somente o subconjunto léxico documentado em
+  `docs/LEXICAL-SCOPE.md`; a linguagem Rust completa não faz parte do escopo.
 - Ainda não há testes end-to-end automatizados usando os contêineres reais;
   a inicialização Docker e os endpoints foram verificados manualmente.
 - O histórico JSONL mantém somente os 50 registros mais recentes para evitar

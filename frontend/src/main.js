@@ -96,7 +96,7 @@ export function setupEventListeners() {
       }
 
       if (response.ok) {
-        showOutput(formatOutput(data), 'success')
+        showLexicalOutput(data, code)
       } else {
         const isClientError = response.status === 400 || response.status === undefined
         const message = isClientError && typeof data?.message === 'string'
@@ -116,6 +116,92 @@ export function setupEventListeners() {
 export function showOutput(message, type) {
   const outputArea = document.getElementById('output-area')
   outputArea.innerHTML = `<pre class="output-message ${type}">${escapeHtml(message)}</pre>`
+}
+
+export function showLexicalOutput(data, sourceCode = '') {
+  const outputArea = document.getElementById('output-area')
+  const tokens = Array.isArray(data?.tokens) ? data.tokens : []
+  const errors = Array.isArray(data?.errors) ? data.errors : []
+  const counts = tokens.reduce((result, currentToken) => {
+    const type = typeof currentToken === 'object' ? currentToken.tipo : 'TOKEN'
+    result[type] = (result[type] || 0) + 1
+    return result
+  }, {})
+  const countSummary = Object.entries(counts)
+    .map(([type, count]) => `${escapeHtml(type)}: ${count}`)
+    .join(' · ')
+  const tokenSequence = tokens.length
+    ? tokens.map((currentToken) => {
+      const normalizedToken = typeof currentToken === 'object'
+        ? currentToken
+        : { tipo: 'TOKEN', lexema: currentToken }
+      return `<span class="token-chip"><strong>${escapeHtml(normalizedToken.tipo ?? 'TOKEN')}</strong><code>${escapeHtml(normalizedToken.lexema ?? '')}</code></span>`
+    }).join('<span class="token-arrow" aria-hidden="true">→</span>')
+    : '<span class="empty-result">Nenhum token produzido.</span>'
+
+  const tokenRows = tokens.length
+    ? tokens.map((currentToken) => {
+      const normalizedToken = typeof currentToken === 'object'
+        ? currentToken
+        : { tipo: 'TOKEN', lexema: currentToken, linha: '—', coluna: '—' }
+      return `
+        <tr>
+          <td>${escapeHtml(normalizedToken.tipo ?? '—')}</td>
+          <td><code>${escapeHtml(normalizedToken.lexema ?? '')}</code></td>
+          <td>${escapeHtml(normalizedToken.linha ?? '—')}</td>
+          <td>${escapeHtml(normalizedToken.coluna ?? '—')}</td>
+        </tr>
+      `
+    }).join('')
+    : '<tr><td colspan="4" class="empty-result">Nenhum token identificado.</td></tr>'
+
+  const errorSection = errors.length
+    ? `
+      <section class="lexical-errors" aria-labelledby="lexical-errors-title">
+        <h3 id="lexical-errors-title">Erros léxicos (${errors.length})</h3>
+        <ul>
+          ${errors.map((error) => `
+            <li>
+              Erro léxico — linha ${escapeHtml(error.linha ?? '—')}, coluna ${escapeHtml(error.coluna ?? '—')}:
+              ${escapeHtml(error.mensagem ?? 'Sequência não reconhecida.')}
+              ${error.lexema !== undefined ? `<code>${escapeHtml(error.lexema)}</code>` : ''}
+            </li>
+          `).join('')}
+        </ul>
+      </section>
+    `
+    : '<p class="lexical-success">Nenhum erro léxico encontrado.</p>'
+
+  outputArea.innerHTML = `
+    <div class="lexical-result ${errors.length ? 'has-errors' : 'is-success'}">
+      <section class="lexical-explanation" aria-labelledby="lexical-explanation-title">
+        <h3 id="lexical-explanation-title">Como ler o resultado</h3>
+        <p><strong>Token</strong> é a unidade reconhecida pelo scanner.
+        <strong>Lexema</strong> é o texto original que formou esse token.
+        A linha e a coluna indicam onde o lexema começa no código.</p>
+      </section>
+      <p class="lexical-summary">
+        ${escapeHtml(data?.message ?? 'Análise léxica concluída.')}
+        <strong>${tokens.length} token${tokens.length === 1 ? '' : 's'}</strong>
+      </p>
+      ${countSummary ? `<p class="token-counts"><strong>Por categoria:</strong> ${countSummary}</p>` : ''}
+      <section class="lexical-comparison" aria-labelledby="lexical-comparison-title">
+        <h3 id="lexical-comparison-title">Código e sequência de tokens</h3>
+        <pre class="source-snapshot"><code>${escapeHtml(sourceCode)}</code></pre>
+        <div class="token-sequence" aria-label="Sequência de tokens">${tokenSequence}</div>
+      </section>
+      <div class="token-table-wrapper">
+        <table class="token-table">
+          <caption class="visually-hidden">Tokens identificados pelo analisador léxico</caption>
+          <thead>
+            <tr><th scope="col">Tipo</th><th scope="col">Lexema</th><th scope="col">Linha</th><th scope="col">Coluna</th></tr>
+          </thead>
+          <tbody>${tokenRows}</tbody>
+        </table>
+      </div>
+      ${errorSection}
+    </div>
+  `
 }
 
 export function formatOutput(data) {

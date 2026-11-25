@@ -244,3 +244,102 @@ test('reports invalid escapes and invalid character literal length', async () =>
   assert.match(data.errors[1].mensagem, /exatamente um caractere/i);
   assert.match(data.errors[2].mensagem, /escape não suportada/i);
 });
+
+test('extends a successful response with AST, steps and derived aggregates', async () => {
+  const code = 'let resultado = 10 + 5 * 2;';
+  const response = await fetch(`${baseUrl}/api/analyze`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code })
+  });
+  const data = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(data.message, 'Análise léxica e sintática concluída');
+  assert.equal(data.success, true);
+  assert.equal(data.parserExecutado, true);
+  assert.deepEqual(data.syntaxErrors, []);
+  assert.equal(data.ast.tipo, 'PROGRAMA');
+  assert.equal(data.ast.filhos.length, 1);
+  assert.ok(data.steps.length > 0);
+  assert.equal(data.stepsTruncado, false);
+  assert.deepEqual(data.lexico, { sucesso: true, tokens: data.tokens, erros: data.errors });
+  assert.deepEqual(data.sintatico, { sucesso: true, ast: data.ast, erros: data.syntaxErrors });
+  assert.deepEqual(data.stats, { lines: 1, characters: code.length });
+  assert.equal(data.receivedCode, code);
+});
+
+test('returns a didactic syntax error with HTTP 200 and no AST', async () => {
+  const response = await fetch(`${baseUrl}/api/analyze`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: 'fn main() { let x = 10 }' })
+  });
+  const data = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(data.success, false);
+  assert.equal(data.parserExecutado, true);
+  assert.equal(data.syntaxErrors.length, 1);
+  assert.equal(data.syntaxErrors[0].tipo, 'ERRO_SINTATICO');
+  assert.equal(data.syntaxErrors[0].lexema, '}');
+  assert.match(data.syntaxErrors[0].mensagem, /Esperado ';'/i);
+  assert.equal(data.ast, null);
+  assert.deepEqual(data.errors, []);
+  assert.equal(data.lexico.sucesso, true);
+  assert.equal(data.sintatico.sucesso, false);
+  assert.equal(data.sintatico.ast, null);
+  assert.equal(data.sintatico.erros.length, 1);
+});
+
+test('does not run the parser when lexical errors exist', async () => {
+  const response = await fetch(`${baseUrl}/api/analyze`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: 'let x = @;' })
+  });
+  const data = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(data.success, false);
+  assert.equal(data.errors.length, 1);
+  assert.deepEqual(data.syntaxErrors, []);
+  assert.equal(data.ast, null);
+  assert.deepEqual(data.steps, []);
+  assert.equal(data.parserExecutado, false);
+  assert.equal(data.stepsTruncado, false);
+  assert.equal(data.lexico.sucesso, false);
+  assert.equal(data.sintatico.sucesso, null);
+  assert.equal(data.sintatico.ast, null);
+  assert.deepEqual(data.sintatico.erros, []);
+  assert.equal(data.tokens.at(-1).lexema, ';');
+});
+
+test('rejects code above the limit and accepts the exact boundary', async () => {
+  const longCode = 'let x = 1;'.repeat(1001);
+  const rejected = await fetch(`${baseUrl}/api/analyze`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: longCode })
+  });
+  const rejectedData = await rejected.json();
+
+  assert.equal(rejected.status, 400);
+  assert.match(rejectedData.message, /limite de 10000 caracteres/);
+
+  const boundaryCode = 'let x = 1;'.repeat(1000);
+  const accepted = await fetch(`${baseUrl}/api/analyze`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: boundaryCode })
+  });
+  const acceptedData = await accepted.json();
+
+  assert.equal(accepted.status, 200);
+  assert.equal(acceptedData.success, true);
+  assert.equal(acceptedData.parserExecutado, true);
+  assert.equal(acceptedData.stats.characters, 10000);
+  assert.equal(acceptedData.ast.filhos.length, 1000);
+  assert.equal(acceptedData.steps.length, 500);
+  assert.equal(acceptedData.stepsTruncado, true);
+});

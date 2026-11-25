@@ -368,14 +368,17 @@ describe('Example Selection', () => {
     createApp()
   })
 
-  it('should have all three Mini-Rust examples in dropdown', () => {
+  it('should have all six Mini-Rust examples in dropdown (D9)', () => {
     const select = screen.getByLabelText('Selecionar exemplo')
     const options = select.querySelectorAll('option')
-    
-    expect(options).toHaveLength(4) // 1 placeholder + 3 examples
+
+    expect(options).toHaveLength(7) // 1 placeholder + 6 examples (Meta 8)
     expect(options[1].textContent).toContain('Declaração de variável')
     expect(options[2].textContent).toContain('Variável mutável')
     expect(options[3].textContent).toContain('Expressão aritmética')
+    expect(options[4].textContent).toContain('Condicional if/else')
+    expect(options[5].textContent).toContain('Repetição while')
+    expect(options[6].textContent).toContain('Função com retorno')
   })
 
   it('should load example 1 - variable declaration', () => {
@@ -418,5 +421,316 @@ describe('Example Selection', () => {
     fireEvent.input(textarea, { target: { value: modifiedCode } })
     
     expect(textarea.value).toBe(modifiedCode)
+  })
+})
+
+describe('Analysis result tabs', () => {
+  async function analyze(code) {
+    const mod = await import('./main.js')
+    mod.createApp()
+    const textarea = screen.getByPlaceholderText('Digite ou cole seu código Mini-Rust aqui...')
+    const button = screen.getByRole('button', { name: /analisar código/i })
+
+    fireEvent.input(textarea, { target: { value: code } })
+    fireEvent.click(button)
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: 'Tokens' })).toBeInTheDocument()
+    })
+  }
+
+  it('keeps Tokens as the default tab and reveals the AST on demand', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({
+        status: 'success',
+        message: 'Análise léxica e sintática concluída',
+        success: true,
+        tokens: [{ tipo: 'PALAVRA_RESERVADA', lexema: 'let', linha: 1, coluna: 1 }],
+        errors: [],
+        syntaxErrors: [],
+        ast: {
+          id: 'n0',
+          tipo: 'PROGRAMA',
+          rotulo: 'Programa',
+          regra: 'Programa → Comando*',
+          linha: 1,
+          coluna: 1,
+          filhos: []
+        },
+        parserExecutado: true
+      })
+    })
+
+    await analyze('let x = 1;')
+
+    expect(screen.getByRole('tab', { name: 'Tokens' }).getAttribute('aria-selected')).toBe('true')
+    expect(document.getElementById('result-panel-tokens').hidden).toBe(false)
+    expect(document.getElementById('result-panel-ast').hidden).toBe(true)
+    expect(screen.getByRole('table')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'AST' }))
+
+    expect(screen.getByRole('tab', { name: 'AST' }).getAttribute('aria-selected')).toBe('true')
+    expect(document.getElementById('result-panel-tokens').hidden).toBe(true)
+    expect(document.getElementById('result-panel-ast').hidden).toBe(false)
+    expect(screen.getByText('1 nó(s) · profundidade 0')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /como ler a árvore/i })).toBeInTheDocument()
+  })
+
+  it('shows syntax errors in a distinct band with the violated rule', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({
+        status: 'success',
+        message: 'Análise léxica e sintática concluída',
+        success: false,
+        tokens: [],
+        errors: [{
+          tipo: 'ERRO_LEXICO',
+          lexema: '@',
+          linha: 1,
+          coluna: 3,
+          mensagem: "Caractere não reconhecido: '@'"
+        }],
+        syntaxErrors: [{
+          tipo: 'ERRO_SINTATICO',
+          lexema: '}',
+          linha: 1,
+          coluna: 23,
+          mensagem: "Era esperado ';' ao final da declaração, mas foi encontrado '}'.",
+          regra: "Declaracao → 'let' IDENT '=' Expressao ';'"
+        }],
+        ast: null,
+        parserExecutado: true
+      })
+    })
+
+    await analyze('fn main() { let x = 10 }')
+
+    expect(screen.getByRole('heading', { name: /erros sintáticos \(1\)/i })).toBeInTheDocument()
+    expect(screen.getByText(/era esperado ';'/i)).toBeInTheDocument()
+    expect(screen.getByText(/Declaracao →/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /erros léxicos \(1\)/i })).toBeInTheDocument()
+    expect(document.querySelector('.syntax-errors')).not.toBeNull()
+    expect(document.querySelector('.lexical-errors')).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'AST' }))
+    expect(screen.getByText(/A AST não foi gerada porque 1 erro\(s\) sintático\(s\)/i)).toBeInTheDocument()
+  })
+
+  it('explains an unavailable AST when the parser was not executed', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({
+        status: 'success',
+        success: false,
+        tokens: [],
+        errors: [{ tipo: 'ERRO_LEXICO', linha: 1, coluna: 1, mensagem: 'Erro léxico' }],
+        syntaxErrors: [],
+        ast: null,
+        parserExecutado: false
+      })
+    })
+
+    await analyze('let x = @;')
+    fireEvent.click(screen.getByRole('tab', { name: 'AST' }))
+
+    expect(screen.getByText(/análise sintática não foi executada/i)).toBeInTheDocument()
+  })
+
+  it('renders partial payloads without exposing internals', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ tokens: ['let', 'x', '=', '1', ';'] })
+    })
+
+    await analyze('let x = 1;')
+
+    expect(screen.getByRole('table')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'AST' }))
+
+    expect(screen.getByText(/AST não está disponível/i)).toBeInTheDocument()
+  })
+
+  it('rejects code above the client-side limit before calling the API', async () => {
+    const mod = await import('./main.js')
+    mod.createApp()
+    const textarea = screen.getByPlaceholderText('Digite ou cole seu código Mini-Rust aqui...')
+    const button = screen.getByRole('button', { name: /analisar código/i })
+
+    fireEvent.input(textarea, { target: { value: 'a'.repeat(10001) } })
+    fireEvent.click(button)
+
+    expect(global.fetch).not.toHaveBeenCalled()
+    expect(screen.getByText(/excede o limite de 10000 caracteres/i)).toBeInTheDocument()
+  })
+})
+
+describe('Parser simulation tab', () => {
+  async function analyzeWithSteps(payload) {
+    const mod = await import('./main.js')
+    mod.createApp()
+    const textarea = screen.getByPlaceholderText('Digite ou cole seu código Mini-Rust aqui...')
+
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve(payload)
+    })
+
+    fireEvent.input(textarea, { target: { value: 'let x = 10;' } })
+    fireEvent.click(screen.getByRole('button', { name: /analisar código/i }))
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: 'Passos' })).toBeInTheDocument()
+    })
+  }
+
+  it('exposes the deterministic player in its own tab', async () => {
+    await analyzeWithSteps({
+      status: 'success',
+      success: true,
+      message: 'Análise léxica e sintática concluída',
+      tokens: [{ tipo: 'PALAVRA_RESERVADA', lexema: 'let', linha: 1, coluna: 1 }],
+      errors: [],
+      syntaxErrors: [],
+      ast: { id: 'n0', tipo: 'PROGRAMA', rotulo: 'Programa', filhos: [] },
+      steps: [{ indice: 0, acao: 'EXPANDIR', regra: 'Programa → Comando*', tokenIndex: 0, noId: null, pilha: ['Programa'], descricao: 'Expandindo Programa' }],
+      parserExecutado: true
+    })
+
+    expect(document.getElementById('result-panel-steps').hidden).toBe(true)
+    fireEvent.click(screen.getByRole('tab', { name: 'Passos' }))
+    expect(document.getElementById('result-panel-steps').hidden).toBe(false)
+    expect(screen.getByRole('heading', { name: /simulação passo a passo/i })).toBeInTheDocument()
+    expect(screen.getByText('Passo 0 de 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /avançar/i }))
+    expect(screen.getByText('Passo 1 de 1')).toBeInTheDocument()
+    expect(screen.getByText(/Expandindo Programa/)).toBeInTheDocument()
+  })
+
+  it('switches to the AST and selects the node referenced by a step', async () => {
+    await analyzeWithSteps({
+      status: 'success',
+      success: true,
+      tokens: [],
+      errors: [],
+      syntaxErrors: [],
+      ast: {
+        id: 'n0',
+        tipo: 'PROGRAMA',
+        rotulo: 'Programa',
+        linha: 1,
+        coluna: 1,
+        filhos: [{
+          id: 'n1',
+          tipo: 'LITERAL_INTEIRO',
+          rotulo: 'Literal: 10',
+          linha: 1,
+          coluna: 9,
+          filhos: []
+        }]
+      },
+      steps: [{
+        indice: 0,
+        acao: 'REDUZIR',
+        regra: 'Primaria → LITERAL',
+        tokenIndex: 0,
+        noId: 'n1',
+        pilha: ['Programa'],
+        descricao: 'Reduzindo Primaria'
+      }],
+      parserExecutado: true
+    })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Passos' }))
+    fireEvent.click(screen.getByRole('button', { name: /avançar/i }))
+    fireEvent.click(screen.getByRole('button', { name: /ver nó na AST/i }))
+
+    expect(screen.getByRole('tab', { name: 'AST' }).getAttribute('aria-selected')).toBe('true')
+    expect(document.getElementById('result-panel-ast').hidden).toBe(false)
+    const no = document.querySelector('.ast-node[data-id="n1"]')
+    expect(no).not.toBeNull()
+    expect(no.getAttribute('class')).toContain('is-selected')
+    expect(no.getAttribute('aria-current')).toBe('true')
+  })
+
+  it('explains unavailable steps without offering broken controls', async () => {
+    await analyzeWithSteps({
+      status: 'success',
+      success: false,
+      tokens: [],
+      errors: [{ tipo: 'ERRO_LEXICO', linha: 1, coluna: 1, mensagem: 'Erro léxico' }],
+      syntaxErrors: [],
+      ast: null,
+      steps: [],
+      parserExecutado: false
+    })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Passos' }))
+
+    expect(screen.getByText(/passos indisponíveis para esta análise/i)).toBeInTheDocument()
+    for (const botao of screen.getAllByRole('button', { name: /reiniciar|voltar|play|avançar/i })) {
+      expect(botao.disabled).toBe(true)
+    }
+  })
+})
+
+describe('AST tooling integration', () => {
+  it('offers filters, export and cross-highlighting wired to the source editor', async () => {
+    const mod = await import('./main.js')
+    mod.createApp()
+    const textarea = screen.getByPlaceholderText('Digite ou cole seu código Mini-Rust aqui...')
+    fireEvent.input(textarea, { target: { value: 'let x = 10;' } })
+
+    mod.showAnalysisOutput({
+      status: 'success',
+      success: true,
+      tokens: [],
+      errors: [],
+      syntaxErrors: [],
+      ast: {
+        id: 'n0',
+        tipo: 'PROGRAMA',
+        rotulo: 'Programa',
+        linha: 1,
+        coluna: 1,
+        fimLinha: 1,
+        fimColuna: 11,
+        filhos: [{
+          id: 'n1',
+          tipo: 'LITERAL_INTEIRO',
+          rotulo: 'Literal: 10',
+          regra: 'Primaria → LITERAL',
+          linha: 1,
+          coluna: 9,
+          fimLinha: 1,
+          fimColuna: 10,
+          filhos: []
+        }]
+      },
+      steps: [],
+      parserExecutado: true
+    }, 'let x = 10;')
+
+    const filtro = screen.getByLabelText('Filtrar por tipo de nó')
+    const painelAst = document.getElementById('result-panel-ast')
+    const botao = (acao) => painelAst.querySelector(`button[data-acao="${acao}"]`)
+
+    expect(filtro).toHaveValue('')
+    expect(filtro.querySelectorAll('option')).toHaveLength(3)
+    expect(botao('exportar')).not.toBeNull()
+    expect(botao('recolher-tudo')).not.toBeNull()
+
+    fireEvent.click(painelAst.querySelector('.ast-node[data-id="n1"]'))
+
+    const mark = painelAst.querySelector('.ast-code-selecao')
+    expect(mark).not.toBeNull()
+    expect(mark.textContent).toBe('10')
+    expect(botao('destacar-editor')).not.toBeDisabled()
+
+    fireEvent.click(botao('destacar-editor'))
+    expect(textarea.selectionStart).toBe(8)
+    expect(textarea.selectionEnd).toBe(10)
   })
 })

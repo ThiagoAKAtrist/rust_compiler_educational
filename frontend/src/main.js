@@ -1,4 +1,8 @@
 import './style.css'
+import { createAstPanel, setupAstView } from './ast-view.js'
+import { createParserPlayer, setupParserPlayer } from './parser-player.js'
+
+const MAX_CODE_LENGTH = 10000
 
 export const examples = {
   'exemplo1': {
@@ -12,6 +16,18 @@ export const examples = {
   'exemplo3': {
     name: 'Exemplo 3 — Expressão aritmética',
     code: 'fn main() {\n  let resultado = 10 + 5 * 2;\n}'
+  },
+  'exemplo4': {
+    name: 'Exemplo 4 — Condicional if/else',
+    code: 'fn main() {\n  let x = 10;\n  if x >= 10 { return x; } else { x = x + 1; }\n}'
+  },
+  'exemplo5': {
+    name: 'Exemplo 5 — Repetição while',
+    code: 'fn main() {\n  let mut contador = 0;\n  while contador < 3 {\n    contador = contador + 1;\n  }\n}'
+  },
+  'exemplo6': {
+    name: 'Exemplo 6 — Função com retorno',
+    code: 'fn soma() {\n  return 10 + 5;\n}\nfn main() {\n  let x = soma();\n  return x;\n}'
   }
 }
 
@@ -30,9 +46,9 @@ export function createApp() {
           <label for="example-select" class="visually-hidden">Selecionar exemplo</label>
           <select id="example-select" class="example-select" aria-label="Selecionar exemplo">
             <option value="">-- Selecionar exemplo --</option>
-            <option value="exemplo1">Exemplo 1 — Declaração de variável</option>
-            <option value="exemplo2">Exemplo 2 — Variável mutável</option>
-            <option value="exemplo3">Exemplo 3 — Expressão aritmética</option>
+            ${Object.entries(examples).map(([id, exemplo]) =>
+              `<option value="${id}">${escapeHtml(exemplo.name)}</option>`
+            ).join('')}
           </select>
         </div>
         <textarea id="code-input" class="code-input" placeholder="Digite ou cole seu código Mini-Rust aqui..."></textarea>
@@ -68,11 +84,39 @@ export function setupEventListeners() {
     }
   })
 
+  outputArea.addEventListener('mini-rust:selecionar-trecho', (event) => {
+    const textarea = document.getElementById('code-input')
+    const { inicio, fim } = event.detail ?? {}
+    if (!textarea || !Number.isInteger(inicio) || !Number.isInteger(fim)) return
+    textarea.focus()
+    textarea.setSelectionRange(inicio, fim)
+  })
+
+  outputArea.addEventListener('click', (event) => {
+    const botaoAba = event.target.closest?.('button[data-result-tab]')
+    if (!botaoAba) return
+    const alvo = botaoAba.dataset.resultTab
+    outputArea.querySelectorAll('button[data-result-tab]').forEach((botao) => {
+      botao.setAttribute('aria-selected', String(botao.dataset.resultTab === alvo))
+    })
+    outputArea.querySelectorAll('[data-result-panel]').forEach((painel) => {
+      painel.hidden = painel.dataset.resultPanel !== alvo
+    })
+  })
+
   analyzeBtn.addEventListener('click', async () => {
     const code = codeInput.value
 
     if (!code.trim()) {
       showOutput('Informe um código-fonte antes de solicitar a análise.', 'error')
+      return
+    }
+
+    if (code.length > MAX_CODE_LENGTH) {
+      showOutput(
+        `Código excede o limite de ${MAX_CODE_LENGTH} caracteres.`,
+        'error'
+      )
       return
     }
 
@@ -96,7 +140,7 @@ export function setupEventListeners() {
       }
 
       if (response.ok) {
-        showLexicalOutput(data, code)
+        showAnalysisOutput(data, code)
       } else {
         const isClientError = response.status === 400 || response.status === undefined
         const message = isClientError && typeof data?.message === 'string'
@@ -118,10 +162,10 @@ export function showOutput(message, type) {
   outputArea.innerHTML = `<pre class="output-message ${type}">${escapeHtml(message)}</pre>`
 }
 
-export function showLexicalOutput(data, sourceCode = '') {
-  const outputArea = document.getElementById('output-area')
+function lexicalMarkup(data, sourceCode = '') {
   const tokens = Array.isArray(data?.tokens) ? data.tokens : []
   const errors = Array.isArray(data?.errors) ? data.errors : []
+  const syntaxErrors = Array.isArray(data?.syntaxErrors) ? data.syntaxErrors : []
   const counts = tokens.reduce((result, currentToken) => {
     const type = typeof currentToken === 'object' ? currentToken.tipo : 'TOKEN'
     result[type] = (result[type] || 0) + 1
@@ -172,7 +216,7 @@ export function showLexicalOutput(data, sourceCode = '') {
     `
     : '<p class="lexical-success">Nenhum erro léxico encontrado.</p>'
 
-  outputArea.innerHTML = `
+  return `
     <div class="lexical-result ${errors.length ? 'has-errors' : 'is-success'}">
       <section class="lexical-explanation" aria-labelledby="lexical-explanation-title">
         <h3 id="lexical-explanation-title">Como ler o resultado</h3>
@@ -202,6 +246,67 @@ export function showLexicalOutput(data, sourceCode = '') {
       ${errorSection}
     </div>
   `
+}
+
+export function showLexicalOutput(data, sourceCode = '') {
+  document.getElementById('output-area').innerHTML = lexicalMarkup(data, sourceCode)
+}
+
+function syntaxErrorsMarkup(syntaxErrors) {
+  if (!syntaxErrors.length) return ''
+
+  const itens = syntaxErrors.map((erro) => `
+    <li>
+      <strong>Erro sintático</strong> — linha ${escapeHtml(erro.linha ?? '—')},
+      coluna ${escapeHtml(erro.coluna ?? '—')}:
+      ${escapeHtml(erro.mensagem ?? 'Construção inválida.')}
+      ${erro.regra ? `<span class="syntax-regra">Regra: ${escapeHtml(erro.regra)}</span>` : ''}
+    </li>
+  `).join('')
+
+  return `
+    <section class="syntax-errors" role="alert" aria-labelledby="syntax-errors-title">
+      <h3 id="syntax-errors-title">Erros sintáticos (${syntaxErrors.length})</h3>
+      <ul>${itens}</ul>
+    </section>
+  `
+}
+
+export function showAnalysisOutput(data, sourceCode = '') {
+  const outputArea = document.getElementById('output-area')
+  const syntaxErrors = Array.isArray(data?.syntaxErrors) ? data.syntaxErrors : []
+
+  outputArea.innerHTML = `
+    ${syntaxErrorsMarkup(syntaxErrors)}
+    <div class="analysis-tabs" role="tablist" aria-label="Resultados da análise">
+      <button type="button" class="analysis-tab" role="tab" id="result-tab-tokens"
+              aria-controls="result-panel-tokens" aria-selected="true"
+              data-result-tab="tokens">Tokens</button>
+      <button type="button" class="analysis-tab" role="tab" id="result-tab-ast"
+              aria-controls="result-panel-ast" aria-selected="false"
+              data-result-tab="ast">AST</button>
+      <button type="button" class="analysis-tab" role="tab" id="result-tab-steps"
+              aria-controls="result-panel-steps" aria-selected="false"
+              data-result-tab="steps">Passos</button>
+    </div>
+    <div class="analysis-panels">
+      <div class="analysis-panel" role="tabpanel" id="result-panel-tokens"
+           aria-labelledby="result-tab-tokens" data-result-panel="tokens">
+        ${lexicalMarkup(data, sourceCode)}
+      </div>
+      <div class="analysis-panel" role="tabpanel" id="result-panel-ast"
+           aria-labelledby="result-tab-ast" data-result-panel="ast" hidden>
+        ${createAstPanel({ ...data, receivedCode: sourceCode })}
+      </div>
+      <div class="analysis-panel" role="tabpanel" id="result-panel-steps"
+           aria-labelledby="result-tab-steps" data-result-panel="steps" hidden>
+        ${createParserPlayer(data)}
+      </div>
+    </div>
+  `
+
+  setupAstView(outputArea)
+  setupParserPlayer(outputArea)
 }
 
 export function formatOutput(data) {

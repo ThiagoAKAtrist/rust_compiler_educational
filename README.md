@@ -7,314 +7,274 @@
 
 ## 📌 Visão Geral do Projeto
 
-O **Mini-Rust Compiler Visualizer** é uma ferramenta educacional e interativa
-concebida para auxiliar estudantes de ciência da computação no aprendizado
-das etapas iniciais de construção de um compilador (*front-end*). Nesta etapa,
-a aplicação permite escrever trechos de Mini-Rust, selecionar exemplos, enviar
-o código ao backend e visualizar os tokens da análise léxica com suas
-categorias e posições. A análise sintática (Árvore Sintática Abstrata - AST)
-será implementada na próxima etapa.
+O **Mini-Rust Compiler Visualizer** é uma ferramenta interativa para estudar as
+primeiras fases do front-end de um compilador. O usuário escreve ou seleciona um
+programa Mini-Rust, envia o código ao backend e acompanha:
+
+- a **análise léxica** (tokens com tipo, lexema, linha e coluna e diagnósticos
+  léxicos);
+- a **análise sintática** com construção da **AST** (Árvore Sintática Abstrata);
+- os **passos do parser** em uma simulação com Play/Pause/Avançar/Voltar;
+- o **destaque cruzado** entre um nó da árvore e o trecho correspondente no
+  código-fonte.
+
+A análise sintática foi acrescentada de forma **aditiva** às Etapas 1–3: o
+scanner, a API e a tabela de tokens continuam com o mesmo contrato básico.
 
 ---
 
 ## 🎯 Delimitação do Subconjunto da Linguagem (Mini-Rust)
 
-**Linguagem Escolhida:** Rust.
+**Linguagem:** Rust (subconjunto didático).
 
-**Subconjunto Inicial:** Declaração de funções principais (`fn main`),
-*bindings* de variáveis com especificadores de mutabilidade (`let` vs
-`let mut`), tipos de dados numéricos/booleanos, atribuições e expressões
-aritméticas binárias. Nesta etapa, essas construções são aceitas como texto,
-sem validação por parser.
+**Suportado:** funções sem parâmetros (`fn main() { ... }`), blocos, `let` e
+`let mut` com tipo opcional e inicialização opcional, atribuição, chamada de
+função, expressões aritméticas/relacionais/lógicas com parênteses, `if/else`
+(inclusive `else if`), `while`, `loop` e `return`.
 
-O escopo léxico detalhado — incluindo palavras reservadas, identificadores,
-literais, operadores, delimitadores, comentários, espaços em branco e
-tratamento de caracteres inválidos — está documentado em
-[`docs/LEXICAL-SCOPE.md`](docs/LEXICAL-SCOPE.md). Esse documento é a
-referência para a implementação e os testes do scanner da terceira etapa.
+**Gramática:** a fonte da verdade é [`docs/gramatica.md`](docs/gramatica.md),
+com regras EBNF, símbolo inicial, terminais/não terminais, precedência,
+associatividade, mapeamento terminal ↔ token, exemplos válidos/inválidos e a
+justificativa da estratégia do parser. O escopo léxico está em
+[`docs/LEXICAL-SCOPE.md`](docs/LEXICAL-SCOPE.md).
 
-**Justificativa Didática e Técnica:**
-1. **Captura da Essência da Linguagem:** A distinção explícita entre `let` e `let mut` é um dos pilares da filosofia de segurança de memória do Rust. Incluir essa diferença no subconjunto inicial permitirá expor o aluno a esse conceito nas futuras fases léxica e sintática.
-2. **Redução da Carga Cognitiva no Front-End:** Ao omitir o sistema de *ownership*, *borrow checker*, inferência de tipos avançada e tempo de vida (*lifetimes*), reduz-se a complexidade da gramática a um nível LL(1) perfeitamente abordável em um ambiente educacional.
-3. **Viabilidade e Evolução Incremental:** Essa base mínima foi escolhida para
-   futuramente representar nós como `ProgramNode`, `FunctionDeclNode`,
-   `LetStmtNode` e `BinaryExprNode`. Esses nós ainda não existem na aplicação:
-   nesta etapa, o sistema somente recebe o texto e exibe os tokens, deixando o
-   parser e a AST para etapas posteriores.
+**Fora do escopo:** `for`, `break`, parâmetros e tipo de retorno (`->`), macros
+(`println!`), `use`/módulos, ownership/borrowing/lifetimes, checagem de tipos,
+análise semântica, tabela de símbolos e geração de código.
+
+### Adaptação do enunciado (C → Rust)
+
+O enunciado da Etapa 4 ilustra a gramática com exemplos em C
+(`int resultado = 10 + 5 * 2;`, `if (condicao) {...}`). O projeto mantém a
+sintaxe Mini-Rust já usada pelo scanner:
+
+```rust
+let resultado = 10 + 5 * 2;
+if x >= 10 { return x; } else { x = x + 1; }
+```
+
+Tipos como `i32` são `IDENTIFICADOR`, não palavra reservada, e o `if` não usa
+parênteses. Nenhuma regra cujo terminal o scanner não produz é aceita
+silenciosamente.
 
 ---
 
 ## 🏗️ Arquitetura do Sistema
 
-A aplicação é dividida em dois microsserviços conteinerizados via Docker:
+* **Frontend:** Vite + HTML5/CSS/JS estático. Editor, abas de resultados,
+  visualizador da AST e player do parser.
+* **Backend:** Node.js + Express. Valida a entrada, chama `scan()` do
+  `backend/lexer.js` e, quando não há erro léxico, chama `parse()` do
+  `backend/parser.js`, que consome **os tokens do scanner** e devolve AST,
+  erros sintáticos e passos.
+* **Orquestração:** Docker Compose (frontend `8080`, backend `5000`, healthcheck
+  em `/api/status`).
 
-* **Frontend:** Interface Web construída com **Vite** e HTML5/CSS/JS estático, servindo como painel do playground interativo.
-* **Backend:** API REST desenvolvida em **Node.js com Express**, responsável por receber o código, validar a entrada e executar o scanner do subconjunto léxico. O parser e a AST serão adicionados posteriormente.
-* **Orquestração:** **Docker Compose**, garantindo que frontend e backend subam isoladamente e se comuniquem por rede interna.
+Fluxo resumido:
+
+```text
+código → scan() → tokens/erros léxicos
+              ├─ com erro léxico → parser NÃO roda (ast null, steps [])
+              └─ sem erro léxico → parse() → AST + syntaxErrors + steps
+                                      → resposta HTTP 200 → abas Tokens / AST / Passos
+```
+
+---
 
 ## 🧪 Exemplos de Programas Disponíveis
 
-O playground disponibiliza três exemplos de **Mini-Rust** no seletor da área
-de entrada. Ao selecionar um exemplo, seu conteúdo é carregado no editor e
-continua disponível para edição antes do envio para análise.
+O seletor contém seis exemplos de Mini-Rust, carregados no editor e ainda
+editáveis antes do envio:
 
-### Exemplo 1 — Declaração de variável
+| # | Exemplo | Conteúdo |
+|---|---|---|
+| 1 | Declaração de variável | `fn main() { let x = 10; }` |
+| 2 | Variável mutável | `fn main() { let mut y = 5; y = y + 1; }` |
+| 3 | Expressão aritmética | `fn main() { let resultado = 10 + 5 * 2; }` |
+| 4 | Condicional `if/else` | `fn main() { let x = 10; if x >= 10 { return x; } else { x = x + 1; } }` |
+| 5 | Repetição `while` | `fn main() { let mut contador = 0; while contador < 3 { contador = contador + 1; } }` |
+| 6 | Função com retorno | `fn soma() { return 10 + 5; } fn main() { let x = soma(); return x; }` |
 
-```rust
-fn main() {
-  let x = 10;
-}
-```
-
-Demonstra uma função `main` com uma declaração e inicialização de variável
-imutável usando `let`.
-
-### Exemplo 2 — Variável mutável
-
-```rust
-fn main() {
-  let mut y = 5;
-  y = y + 1;
-}
-```
-
-Demonstra a declaração de uma variável mutável com `let mut` e uma atribuição
-posterior usando uma expressão aritmética.
-
-### Exemplo 3 — Expressão aritmética
-
-```rust
-fn main() {
-  let resultado = 10 + 5 * 2;
-}
-```
-
-Demonstra a declaração de uma variável cujo valor é calculado por uma
-expressão aritmética binária, incluindo soma e multiplicação.
-
-Os exemplos correspondem ao subconjunto definido para o projeto: função
-`main`, declarações `let` e `let mut`, atribuições e expressões aritméticas.
-Eles são carregados como texto; a seleção de um novo exemplo substitui o
-conteúdo anterior, e o usuário pode modificar o código antes de solicitar a
-análise.
-
-Os testes automatizados do frontend verificam a existência dos três exemplos,
-o carregamento individual de cada código, a substituição ao selecionar outro
-exemplo e a edição do conteúdo carregado.
+Os exemplos são definidos em uma única tabela em `frontend/src/main.js`, usada
+tanto para gerar as opções quanto para carregar o código.
 
 ---
 
 ## ⚙️ Pré-requisitos e Ambiente de Execução
 
-* **Ambiente:** Linux (Fedora/WSL2 - recomendado no Windows) ou macOS
-* **Docker Engine** (v20.10+ ou superior) — *Testado na v29.8.2*
-* **Docker Compose** (v2.0+ ou utilitário `docker-compose`) — *Testado na v5.6.0*
+* Linux (Fedora/WSL2 recomendado no Windows) ou macOS
+* **Docker Engine** v20.10+ — testado na v29.9.3
+* **Docker Compose** v2.0+ — testado na v5.7.1
 
 ---
 
 ## 🚀 Como Executar o Projeto
 
-1. **Clonar o Repositório:**
-   ```bash
-   git clone https://github.com/SEU_USUARIO/rust_compiler_educational.git
-   cd rust_compiler_educational
-   ```
+Na raiz do repositório:
 
-2. **Construir e Subir os Contêineres:**
-   Na raiz do repositório, rode o comando abaixo para realizar a compilação das imagens e iniciar a aplicação:
-   ```bash
-   docker compose up --build
-   ```
-   *(Caso utilize a versão autônoma do compose, use `docker-compose up --build`)*
+```bash
+docker compose up --build
+```
 
-3. **Acessar no Navegador:**
-   * **Interface Web (Frontend):** [`http://localhost:8080`](http://localhost:8080)
-   * **Endpoint do Backend (API):** [`http://localhost:5000/api/status`](http://localhost:5000/api/status)
+Acesse:
+
+* **Interface Web:** <http://localhost:8080>
+* **API (status):** <http://localhost:5000/api/status>
+
+Para executar em segundo plano: `docker compose up -d --build`. Para encerrar:
+`docker compose down` (ou `Ctrl + C` se estiver em primeiro plano).
 
 ---
 
-## 🔌 Comunicação entre Frontend e Backend
+## 🔌 Contrato da API
 
-A comunicação entre os componentes é feita por HTTP e pode ser verificada ao
-selecionar ou digitar um programa no frontend e clicar em **Analisar Código**.
-O frontend envia o conteúdo do editor ao backend, e exibe no painel de
-resultado a resposta recebida ou uma mensagem de erro.
+### Requisição
 
-No ambiente Docker, o navegador acessa o backend pela porta publicada no host
-(`http://localhost:5000`), enquanto os serviços permanecem na rede interna do
-Compose. O frontend aguarda o healthcheck do backend antes de ser iniciado,
-evitando que a aplicação suba antes de a API estar disponível.
-
-### Contrato de análise
-
-O endpoint `POST http://localhost:5000/api/analyze` recebe JSON no formato:
+`POST http://localhost:5000/api/analyze`:
 
 ```json
-{
-  "code": "fn main() {\n  let x = 10;\n}"
-}
+{ "code": "fn main() { let x = 10; }" }
 ```
 
-O campo `code` é obrigatório, deve ser uma string e não pode estar vazio ou
-conter apenas espaços em branco. O código é tratado como texto: o backend não
-executa o programa nem valida sua estrutura sintática.
+`code` deve ser string não vazia (após remover espaços) e ter no máximo
+**10.000 caracteres**. O texto é enviado e preservado exatamente como digitado.
 
-Para uma entrada válida, o backend responde com HTTP `200` e um JSON
-estruturado, preservando o texto recebido e retornando os tokens e erros
-encontrados:
+### Resposta (HTTP 200)
+
+Campos da Etapa 3 preservados + campos da Etapa 4:
 
 ```json
 {
   "status": "success",
-  "message": "Análise léxica concluída",
+  "message": "Análise léxica e sintática concluída",
   "success": true,
   "tokens": [
-    {
-      "tipo": "PALAVRA_RESERVADA",
-      "lexema": "fn",
-      "linha": 1,
-      "coluna": 1
-    }
+    { "tipo": "PALAVRA_RESERVADA", "lexema": "fn", "linha": 1, "coluna": 1 }
   ],
   "errors": [],
-  "stats": {
-    "lines": 1,
-    "characters": 12
-  },
-  "receivedCode": "fn main() {}"
+  "syntaxErrors": [],
+  "ast": { "id": "n0", "tipo": "PROGRAMA", "filhos": [] },
+  "steps": [],
+  "parserExecutado": true,
+  "stepsTruncado": false,
+  "lexico": { "sucesso": true, "tokens": [], "erros": [] },
+  "sintatico": { "sucesso": true, "ast": {}, "erros": [] },
+  "stats": { "lines": 1, "characters": 26 },
+  "receivedCode": "fn main() { let x = 10; }"
 }
 ```
 
-Cada token contém `tipo`, `lexema`, `linha` e `coluna`. O campo `success` é
-`true` quando não há erros léxicos. Caracteres ou sequências inválidas são
-reportados em `errors`, sem impedir a continuação da tokenização. Para campos
-ausentes, inválidos ou sem conteúdo, o endpoint responde HTTP
-`400`:
+| Campo | Significado |
+|---|---|
+| `tokens`, `errors`, `stats`, `receivedCode` | Contrato da Etapa 3, inalterado; tokens têm exatamente `tipo`, `lexema`, `linha`, `coluna` |
+| `syntaxErrors` | Diagnósticos sintáticos com linha, coluna, lexema, encontrado, esperado, regra e mensagem didática |
+| `ast` | Árvore sintática abstrata, com `id`, `tipo`, `rotulo`, `regra`, posições início/fim, `atributos` e `filhos` |
+| `steps` | Passos determinísticos (`EXPANDIR`, `CONSUMIR`, `REDUZIR`) com pilha, regra, token e `noId` |
+| `parserExecutado` | `false` quando há erro léxico (o parser não roda) |
+| `stepsTruncado` | `true` quando o limite de 500 passos é atingido |
+| `success` | `true` somente quando **não há erros léxicos nem sintáticos** |
+| `lexico`, `sintatico` | Visões derivadas dos campos planos, para conveniência didática |
+
+**Decisão sobre erro léxico (D3):** se o scanner encontra qualquer erro léxico,
+o parser **não é executado**. Nesse caso `ast: null`, `steps: []`,
+`parserExecutado: false` e `sintatico.sucesso: null` (não há verdadeiro/falso
+para uma sintaxe que não foi avaliada). Erros léxicos e sintáticos são
+apresentados em faixas distintas na interface. Com erro sintático a resposta
+continua HTTP 200, `ast: null` e `sintatico.sucesso: false`.
+
+### Erros de entrada (HTTP 400)
+
+| Situação | Resposta |
+|---|---|
+| `code` ausente, vazio ou só espaços | `{ "message": "Código não fornecido ou inválido" }` |
+| Mais de 10.000 caracteres | `{ "message": "Código excede o limite de 10000 caracteres" }` |
+| Corpo sem JSON válido | `{ "message": "A requisição deve conter um JSON válido" }` |
+
+Falhas internas não expõem detalhes: retornam
+`{ "message": "Não foi possível processar a solicitação" }` com HTTP 500.
+
+### Exemplos de saída
+
+**Erro léxico** (`let x = @;`):
 
 ```json
 {
-  "message": "Código não fornecido ou inválido"
+  "success": false,
+  "errors": [{ "tipo": "ERRO_LEXICO", "lexema": "@", "linha": 1, "coluna": 9 }],
+  "syntaxErrors": [],
+  "ast": null,
+  "parserExecutado": false,
+  "sintatico": { "sucesso": null }
 }
 ```
 
-Se o corpo da requisição não for um JSON válido, a resposta também será HTTP
-`400`, com a mensagem:
+**Erro sintático** (`let x = 10 }`):
 
 ```json
 {
-  "message": "A requisição deve conter um JSON válido"
+  "success": false,
+  "errors": [],
+  "syntaxErrors": [{
+    "tipo": "ERRO_SINTATICO",
+    "linha": 1,
+    "coluna": 12,
+    "encontrado": "}",
+    "esperado": [";"],
+    "regra": "Declaracao → 'let' IDENTIFICADOR [':' Tipo] ['=' Expressao] ';'",
+    "mensagem": "Era esperado ';' ao final da declaração, mas foi encontrado '}'."
+  }],
+  "ast": null,
+  "parserExecutado": true,
+  "sintatico": { "sucesso": false }
 }
 ```
-
-No frontend, erros HTTP são exibidos como erro de entrada e falhas de rede
-são apresentadas separadamente com a orientação para verificar a conexão. Uma
-resposta malformada recebe uma mensagem específica, sem expor detalhes
-internos. O código digitado é enviado sem remover espaços ou quebras de linha
-nas extremidades.
-
-O endpoint de status também está disponível em
-[`http://localhost:5000/api/status`](http://localhost:5000/api/status) e
-responde:
-  ```json
-  {
-    "message": "Hello, World! Backend do Mini-Rust Compiler ativo!"
-  }
-  ```
-
-O detalhamento das categorias reconhecidas e das regras do scanner está em
-[`docs/LEXICAL-SCOPE.md`](docs/LEXICAL-SCOPE.md). Os testes automatizados
-validam requisições válidas, tokens e posições, comentários, literais,
-preservação do código, erros léxicos, códigos HTTP para entradas inválidas,
-caracteres especiais e falhas de comunicação no frontend.
-
-Na interface, o resultado também explica a diferença entre token e lexema,
-mantém uma cópia do código analisado para comparação, mostra a sequência
-linear produzida pelo scanner e contabiliza os tokens por categoria. A tabela
-e a sequência usam rótulos textuais e bordas, além de cores, para que a
-compreensão não dependa apenas da percepção de cor.
-
-### Implementação do scanner
-
-O scanner foi implementado em JavaScript no módulo
-[`backend/lexer.js`](backend/lexer.js), sem dependências externas. Ele percorre
-o texto caractere a caractere, agrupa lexemas pela regra do maior lexema
-possível, atualiza linha e coluna, ignora espaços e comentários e acumula
-erros léxicos para continuar a análise. A escolha de uma implementação direta
-em JavaScript mantém o módulo pequeno, transparente para demonstração em aula
-e simples de testar com o mesmo runtime Node.js usado pela API. O endpoint
-Express chama `scan(code)` e incorpora seus `tokens` e `errors` na resposta.
-
-### Exemplo de entrada e saída do scanner
-
-Entrada:
-
-```rust
-fn main() {
-  let numero = 10;
-  let invalido = @;
-}
-```
-
-Trecho da saída JSON:
-
-```json
-{
-  "tokens": [
-    { "tipo": "PALAVRA_RESERVADA", "lexema": "fn", "linha": 1, "coluna": 1 },
-    { "tipo": "IDENTIFICADOR", "lexema": "main", "linha": 1, "coluna": 4 },
-    { "tipo": "PALAVRA_RESERVADA", "lexema": "let", "linha": 2, "coluna": 3 },
-    { "tipo": "IDENTIFICADOR", "lexema": "numero", "linha": 2, "coluna": 7 },
-    { "tipo": "LITERAL_INTEIRO", "lexema": "10", "linha": 2, "coluna": 16 }
-  ],
-  "errors": [
-    {
-      "tipo": "ERRO_LEXICO",
-      "lexema": "@",
-      "linha": 3,
-      "coluna": 18,
-      "mensagem": "Caractere não reconhecido: '@'"
-    }
-  ],
-  "success": false
-}
-```
-
-O erro não interrompe a tokenização: os tokens reconhecidos antes e depois do
-caractere inválido continuam disponíveis para a explicação didática.
-
-Os comandos de teste e os resultados registrados durante o desenvolvimento
-estão disponíveis em [`docs/TEST-RESULTS.md`](docs/TEST-RESULTS.md).
-Para executar a suíte oficial e registrar automaticamente um resumo compacto,
-use `npm run test:record` na raiz. O histórico estruturado fica em
-[`docs/test-results.jsonl`](docs/test-results.jsonl), limitado aos 50 registros
-mais recentes e sem armazenar a saída completa dos comandos.
 
 ---
 
-## 🛑 Comandos de Encerramento
+## 🧠 Implementação do scanner e do parser
 
-Para parar a execução e liberar os recursos do ambiente:
+**Scanner** (`backend/lexer.js`): percorre o texto, aplica o maior lexema
+possível, mantém linha/coluna, ignora espaços e comentários e acumula erros
+léxicos sem interromper a leitura.
 
-* **Parar a exibição do terminal:**
-  Aperte `Ctrl + C` na janela do terminal em que o Docker Compose está rodando.
+**Parser** (`backend/parser.js`): **descendente recursivo instrumentado**, em
+JavaScript puro, sem dependências de build. Cada não terminal vira uma função
+legível (`programa()`, `declaracao()`, `aditiva()`, ...), o que facilita a
+explicação em aula e permite registrar os passos da simulação. Alternativas
+como LL(1) com tabela FIRST/FOLLOW, LR/LALR e geradores (ANTLR, PEG.js,
+Tree-sitter) foram consideradas e preteridas por exigirem etapa de geração ou
+por produzirem artefatos menos transparentes para o estudante. O parser não
+reimplementa a tokenização: recebe `tokens` de `scan()`.
 
-* **Parar e remover contêineres e redes em segundo plano:**
-  Na raiz do projeto, execute:
-  ```bash
-  docker compose down
-  ```
-  *(Ou `docker-compose down`)*
+A recuperação de erros usa **múltiplos diagnósticos** em modo pânico, com
+sincronização em `;` e `}`, limites de 20 erros e 500 passos, evitando cascata.
+As mesmas decisões e equivalências de nomes dos nós estão em
+[`docs/gramatica.md`](docs/gramatica.md).
 
-* **Verificar se os contêineres estão em execução:**
-  ```bash
-  docker ps
-  ```
-  *(Ou `docker ps`)*
-  * Se containers ainda tiverem em execução e quiser parar:
-  ```bash
-  docker stop <container_id>
-  ```
-  *(Ou `docker stop $(docker ps -q)` para parar todos os contêineres em execução)*
+---
+
+## 🌳 AST e visualização
+
+Cada nó da AST contém `id` determinístico (`n0`, `n1`, ...), `tipo`, `rotulo`,
+`regra`, posição início/fim, `atributos` e `filhos`. Tipos como
+`EXPRESSAO_BINARIA` com `atributos.operador` representam as operações de
+soma/multiplicação/comparação do enunciado. A AST é uma versão simplificada da
+árvore de derivação: os passos em `steps` mostram a construção/derivação, e as
+duas ideias são explicadas na interface.
+
+A interface organiza o resultado em três abas:
+
+* **Tokens** (padrão): tabela, sequência linear e contagem por categoria.
+* **AST:** visualização gráfica (SVG com forma/cor por categoria, arestas,
+  rótulos, regras e ids) e textual indentada; colapso individual, expandir/recolher
+  tudo, pan/zoom, filtro por tipo, exportação JSON, explicação por categoria e
+  destaque do trecho no código com retorno ao nó e seleção no editor.
+* **Passos:** player determinístico com Reiniciar/Voltar/Play-Pause/Avançar,
+  atalhos de teclado (Espaço, setas), progresso, pilha, regra, token atual e
+  seleção do nó correspondente na AST.
+
+Todo texto dinâmico é escapado, e a interface também impõe o limite de 10.000
+caracteres antes de enviar a requisição.
 
 ---
 
@@ -322,36 +282,62 @@ Para parar a execução e liberar os recursos do ambiente:
 
 ### Comandos de teste
 
-Os testes podem ser executados individualmente:
-
 ```bash
-cd frontend && npm test -- --run
-cd backend && npm test
-```
-
-Ou por meio do comando oficial na raiz, que executa os testes do frontend, os
-testes do backend e o build de produção, registrando um resumo automático:
-
-```bash
+# na raiz do repositório (oficial, registra um resumo em docs/test-results.jsonl)
 npm run test:record
+
+# suítes individualmente
+npm --prefix frontend test -- --run
+npm --prefix backend test
+node --test backend/parser.test.js
+npm --prefix frontend run build
+
+# verificação de Docker
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=50
+docker compose down
 ```
 
 ### Resultado registrado
 
-Na última execução registrada, foram aprovados **26 testes do frontend** e
-**22 testes do backend**, sem reprovações. O build de produção do frontend
-também foi concluído com sucesso. O histórico compacto está em
-[`docs/test-results.jsonl`](docs/test-results.jsonl), e a descrição detalhada
-da cobertura e das verificações Docker está em
-[`docs/TEST-RESULTS.md`](docs/TEST-RESULTS.md).
+Última execução: **69 testes frontend** e **68 testes backend** aprovados, build
+de produção concluído, validação Docker aprovada (frontend HTTP 200, backend
+`healthy`, `/api/analyze` válido/léxico/sintático/inválido/acima do limite, logs
+sem erros) e `git diff --check` sem problemas. Detalhes e histórico em
+[`docs/TEST-RESULTS.md`](docs/TEST-RESULTS.md) e
+[`docs/test-results.jsonl`](docs/test-results.jsonl).
+
+Os casos de teste planejados e seus estados estão em
+[`docs/casos-de-teste.md`](docs/casos-de-teste.md); os registros para o artigo
+(Materiais e Métodos, relacionamento com trabalhos anteriores e critérios de
+avaliação) estão em [`docs/ARTIGO.md`](docs/ARTIGO.md).
 
 ### Limitações conhecidas
 
-- O sistema ainda não executa análise sintática, análise semântica ou geração
-  de AST.
-- O scanner cobre somente o subconjunto léxico documentado em
-  `docs/LEXICAL-SCOPE.md`; a linguagem Rust completa não faz parte do escopo.
-- Ainda não há testes end-to-end automatizados usando os contêineres reais;
-  a inicialização Docker e os endpoints foram verificados manualmente.
-- O histórico JSONL mantém somente os 50 registros mais recentes para evitar
-  crescimento ilimitado.
+- O parser aceita apenas o subconjunto documentado; não há análise semântica,
+  checagem de tipos, tabela de símbolos nem geração de código.
+- `for`, `break`, parâmetros de função, tipo de retorno (`->`) e macros não são
+  reconhecidos.
+- A simulação mostra a sequência de passos pré-computada pelo backend; ela não
+  é uma animação AFD/AFND nem reexecuta o parser no navegador.
+- Não há teste end-to-end em navegador real dentro dos contêineres; a validação
+  Docker cobre inicialização, endpoints e logs.
+- O histórico JSONL mantém somente os 50 registros mais recentes.
+
+### Relação com a Etapa 5
+
+Esta etapa termina na AST e na apresentação didática. A **Etapa 5 (análise
+semântica)** ainda não foi iniciada: identificadores declarados, tipos, escopos
+e regras de mutabilidade não são verificados. O fluxograma
+([`docs/FLUXOGRAMA.md`](docs/FLUXOGRAMA.md),
+[`docs/FLUXOGRAMA.tex`](docs/FLUXOGRAMA.tex)) deixa essa continuação explícita.
+
+---
+
+## 🛑 Comandos de Encerramento
+
+* `Ctrl + C` no terminal que executa o Compose em primeiro plano; ou
+* `docker compose down` para parar e remover contêineres/rede;
+* `docker ps` para conferir se restou algum contêiner ativo.

@@ -268,7 +268,6 @@ body {
   color: var(--text);
 }
 
-.lexical-explanation,
 .lexical-comparison {
   margin-bottom: 16px;
   padding: 10px 12px;
@@ -277,18 +276,81 @@ body {
   background: var(--bg-panel);
 }
 
-.lexical-explanation h3,
 .lexical-comparison h3 {
   margin: 0 0 8px;
   font-size: 14px;
   color: var(--accent);
 }
 
-.lexical-explanation p {
-  margin: 0;
+.concept-accordion {
+  margin: 0 0 12px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.concept-accordion summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.concept-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.concept-accordion summary::before {
+  content: '▸';
+  transition: transform 0.15s;
+}
+
+.concept-accordion[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.concept-accordion summary:hover {
+  background: var(--accent-bg);
+}
+
+.concept-accordion summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.concept-accordion[open] summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.concept-accordion-conteudo {
+  padding: 10px 12px;
   color: var(--text-muted);
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
+}
+
+.concept-accordion-conteudo p {
+  margin: 0;
+}
+
+.concept-accordion-conteudo p + p {
+  margin-top: 6px;
+}
+
+.concept-accordion-conteudo strong {
+  color: var(--text);
+}
+
+.concept-accordion-conteudo code {
+  color: var(--accent);
 }
 
 .source-snapshot {
@@ -393,6 +455,21 @@ body {
   font-size: 14px;
 }
 
+.error-explanation {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.output-error-explanation {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
 .lexical-errors ul {
   margin: 0;
   padding-left: 20px;
@@ -477,27 +554,6 @@ body {
 
 .analysis-panel[hidden] {
   display: none;
-}
-
-.ast-explanation {
-  margin-bottom: 12px;
-  padding: 10px 12px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.ast-explanation h3 {
-  margin: 0 0 8px;
-  font-size: 14px;
-  color: var(--accent);
-}
-
-.ast-explanation p {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.5;
 }
 
 .ast-summary {

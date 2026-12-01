@@ -384,12 +384,23 @@ export function createAstPanel(data) {
          data-filtro="" data-selecionado="" data-trecho-inicio="" data-trecho-fim="">
       <script type="application/json" class="ast-data">${json}</script>
       <script type="application/json" class="code-data">${codigoJson}</script>
-      <section class="ast-explanation" aria-labelledby="ast-explanation-title">
-        <h3 id="ast-explanation-title">Como ler a árvore</h3>
-        <p><strong>AST</strong> é a Árvore Sintática Abstrata: cada nó representa uma
-        construção da linguagem e seus filhos são as partes que a compõem.
-        A sequência linear de tokens é mostrada na aba <strong>Tokens</strong>.</p>
-      </section>
+      <details class="concept-accordion ast-explanation">
+        <summary>Como ler a árvore</summary>
+        <div class="concept-accordion-conteudo">
+          <p><strong>AST</strong> é a Árvore Sintática Abstrata: o nó
+          <strong>Programa</strong> é a raiz, e cada nó abaixo dele representa
+          uma construção da linguagem; seus filhos são as partes que compõem
+          essa construção.</p>
+          <p><strong>Tipo</strong>, <strong>rótulo</strong> e <strong>regra</strong>
+          identificam o nó e a produção gramatical reconhecida.
+          <strong>Linha</strong> e <strong>coluna</strong> localizam o trecho no
+          código, e a posição na árvore reflete a precedência — em
+          <code>10 + 5 * 2</code>, a multiplicação fica abaixo da adição.</p>
+          <p>Clique em um nó, ou pressione <strong>Enter</strong>, para
+          recolher ou expandir seus filhos. A aba <strong>Tokens</strong>
+          mostra a sequência linear reconhecida antes da árvore.</p>
+        </div>
+      </details>
       <p class="ast-summary">${totalNos} nó(s) · profundidade ${profundidade}</p>
       <div class="ast-tools">
         <label class="ast-filtro-label" for="ast-filtro">Filtrar por tipo de nó</label>

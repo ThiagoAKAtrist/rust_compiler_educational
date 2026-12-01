@@ -62,9 +62,12 @@ describe('AST visualization', () => {
     expect(area.querySelector('.ast-node').dataset.id).toBe('n0')
     expect(area.querySelector('.ast-node title').textContent).toContain('Programa → Comando*')
     expect(area.querySelector('.ast-summary').textContent).toContain('3 nó(s)')
-    expect(area.querySelector('.ast-explanation')).toHaveTextContent(
-      /sequência linear de tokens é mostrada na aba Tokens/i
-    )
+    const explicacao = area.querySelector('.ast-explanation')
+    expect(explicacao.tagName).toBe('DETAILS')
+    expect(explicacao).not.toHaveAttribute('open')
+    expect(explicacao.querySelector('summary')).toHaveTextContent('Como ler a árvore')
+    expect(explicacao).toHaveTextContent(/multiplicação fica abaixo da adição/i)
+    expect(explicacao).toHaveTextContent(/sequência linear reconhecida antes da árvore/i)
   })
 
   it('switches to the indented textual view and back', () => {

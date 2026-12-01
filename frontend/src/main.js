@@ -110,14 +110,19 @@ export function setupEventListeners() {
     const code = codeInput.value
 
     if (!code.trim()) {
-      showOutput('Informe um código-fonte antes de solicitar a análise.', 'error')
+      showOutput(
+        'Informe um código-fonte antes de solicitar a análise.',
+        'error',
+        'A análise exige uma entrada não vazia: sem código-fonte, o scanner não tem nada para reconhecer.'
+      )
       return
     }
 
     if (code.length > MAX_CODE_LENGTH) {
       showOutput(
         `Código excede o limite de ${MAX_CODE_LENGTH} caracteres.`,
-        'error'
+        'error',
+        'O limite mantém a análise rápida e evita entradas muito grandes. Ele é pensado para programas didáticos curtos.'
       )
       return
     }
@@ -137,7 +142,11 @@ export function setupEventListeners() {
       try {
         data = await response.json()
       } catch {
-        showOutput('Não foi possível interpretar a resposta do servidor. Tente novamente.', 'error')
+        showOutput(
+          'Não foi possível interpretar a resposta do servidor. Tente novamente.',
+          'error',
+          'O frontend esperava um JSON com o resultado da análise, mas a resposta veio em outro formato.'
+        )
         return
       }
 
@@ -148,10 +157,18 @@ export function setupEventListeners() {
         const message = isClientError && typeof data?.message === 'string'
           ? data.message
           : 'O servidor não conseguiu processar a solicitação.'
-        showOutput(`Erro: ${message}`, 'error')
+        showOutput(
+          `Erro: ${message}`,
+          'error',
+          'A requisição chegou ao servidor, mas não pôde ser processada. A mensagem acima indica o motivo informado pela API.'
+        )
       }
     } catch {
-      showOutput('Não foi possível comunicar com o servidor. Verifique a conexão e tente novamente.', 'error')
+      showOutput(
+        'Não foi possível comunicar com o servidor. Verifique a conexão e tente novamente.',
+        'error',
+        'O frontend não conseguiu alcançar a API. Verifique se o backend está em execução e se a URL da API está configurada corretamente.'
+      )
     } finally {
       analyzeBtn.disabled = false
       analyzeBtn.textContent = 'Analisar Código'
@@ -159,9 +176,12 @@ export function setupEventListeners() {
   })
 }
 
-export function showOutput(message, type) {
+export function showOutput(message, type, explanation = '') {
   const outputArea = document.getElementById('output-area')
-  outputArea.innerHTML = `<pre class="output-message ${type}">${escapeHtml(message)}</pre>`
+  const explanationMarkup = explanation
+    ? `<p class="error-explanation output-error-explanation">${escapeHtml(explanation)}</p>`
+    : ''
+  outputArea.innerHTML = `<pre class="output-message ${type}">${escapeHtml(message)}</pre>${explanationMarkup}`
 }
 
 function lexicalMarkup(data, sourceCode = '') {
@@ -205,6 +225,9 @@ function lexicalMarkup(data, sourceCode = '') {
     ? `
       <section class="lexical-errors" aria-labelledby="lexical-errors-title">
         <h3 id="lexical-errors-title">Erros léxicos (${errors.length})</h3>
+        <p class="error-explanation">Um erro léxico ocorre quando o scanner encontra
+        um caractere ou uma sequência que não pertence ao vocabulário da Mini-Rust.
+        Por isso o parser não é executado: sem tokens válidos, não há como montar a AST.</p>
         <ul>
           ${errors.map((error) => `
             <li>
@@ -220,12 +243,20 @@ function lexicalMarkup(data, sourceCode = '') {
 
   return `
     <div class="lexical-result ${errors.length ? 'has-errors' : 'is-success'}">
-      <section class="lexical-explanation" aria-labelledby="lexical-explanation-title">
-        <h3 id="lexical-explanation-title">Como ler o resultado</h3>
-        <p><strong>Token</strong> é a unidade reconhecida pelo scanner.
-        <strong>Lexema</strong> é o texto original que formou esse token.
-        A linha e a coluna indicam onde o lexema começa no código.</p>
-      </section>
+      <details class="concept-accordion lexical-explanation">
+        <summary>Como ler o resultado</summary>
+        <div class="concept-accordion-conteudo">
+          <p><strong>Token</strong> é a menor unidade reconhecida pelo scanner.
+          <strong>Lexema</strong> é o texto original que formou esse token, e
+          <strong>tipo</strong> é a categoria atribuída a ele — por exemplo,
+          <code>PALAVRA_RESERVADA</code>, <code>IDENTIFICADOR</code> ou
+          <code>LITERAL_INTEIRO</code>.</p>
+          <p><strong>Linha</strong> e <strong>coluna</strong> indicam onde o
+          lexema começa no código. A sequência de tokens mostra a ordem em que
+          o scanner os entrega ao parser; espaços em branco e comentários não
+          geram tokens.</p>
+        </div>
+      </details>
       <p class="lexical-summary">
         ${escapeHtml(data?.message ?? 'Análise léxica concluída.')}
         <strong>${tokens.length} token${tokens.length === 1 ? '' : 's'}</strong>
@@ -269,6 +300,10 @@ function syntaxErrorsMarkup(syntaxErrors) {
   return `
     <section class="syntax-errors" role="alert" aria-labelledby="syntax-errors-title">
       <h3 id="syntax-errors-title">Erros sintáticos (${syntaxErrors.length})</h3>
+      <p class="error-explanation">Um erro sintático ocorre quando os tokens são
+      válidos, mas a ordem ou a combinação deles não forma uma construção prevista
+      pela gramática. O parser aponta o ponto exato e, quando possível, a regra
+      que esperava aplicar.</p>
       <ul>${itens}</ul>
     </section>
   `

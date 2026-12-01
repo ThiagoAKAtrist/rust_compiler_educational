@@ -182,6 +182,13 @@ para uma sintaxe que não foi avaliada). Erros léxicos e sintáticos são
 apresentados em faixas distintas na interface. Com erro sintático a resposta
 continua HTTP 200, `ast: null` e `sintatico.sucesso: false`.
 
+Na interface, cada faixa de erro inclui uma explicação curta do conceito:
+erros léxicos explicam por que o scanner rejeitou a sequência e por que o
+parser não roda; erros sintáticos explicam que os tokens são válidos, mas a
+ordem ou a combinação não forma uma construção da gramática. Falhas de
+validação, de comunicação e de resposta do servidor também recebem uma
+orientação objetiva ao lado da mensagem específica.
+
 ### Erros de entrada (HTTP 400)
 
 | Situação | Resposta |

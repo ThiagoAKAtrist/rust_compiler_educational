@@ -175,6 +175,7 @@ describe('Code Input and Editing', () => {
     await waitFor(() => {
       expect(screen.getByText(/informe um código-fonte antes de solicitar a análise/i)).toBeInTheDocument()
     })
+    expect(screen.getByText(/a análise exige uma entrada não vazia/i)).toBeInTheDocument()
     
     // Should not call fetch for empty code
     expect(global.fetch).not.toHaveBeenCalled()
@@ -254,10 +255,14 @@ describe('Code Input and Editing', () => {
       expect(screen.getAllByText('PALAVRA_RESERVADA')).not.toHaveLength(0)
       expect(screen.getAllByText('LITERAL_INTEIRO')).not.toHaveLength(0)
       expect(screen.getByText('Nenhum erro léxico encontrado.')).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: /como ler o resultado/i })).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: /código e sequência de tokens/i })).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: /como ler o resultado/i }).parentElement)
-        .toHaveTextContent(/Token é a unidade reconhecida/i)
+
+      const explicacao = screen.getByText('Como ler o resultado').closest('details')
+      expect(explicacao).not.toBeNull()
+      expect(explicacao).not.toHaveAttribute('open')
+      expect(explicacao).toHaveTextContent(/Token é a menor unidade reconhecida/i)
+      expect(explicacao).toHaveTextContent(/espaços em branco e comentários não geram tokens/i)
+
       expect(screen.getByText('let x = 10;')).toBeInTheDocument()
       expect(screen.getByText('→')).toBeInTheDocument()
     })
@@ -292,6 +297,8 @@ describe('Code Input and Editing', () => {
       expect(screen.getByText(/caractere não reconhecido/i)).toBeInTheDocument()
       expect(screen.getByText('@')).toBeInTheDocument()
     })
+    expect(document.querySelector('.lexical-errors .error-explanation'))
+      .toHaveTextContent(/não pertence ao vocabulário da Mini-Rust/i)
   })
 
   it('should display error result from backend', async () => {
@@ -309,6 +316,8 @@ describe('Code Input and Editing', () => {
     await waitFor(() => {
       expect(screen.getByText(/erro de sintaxe na linha 1/i)).toBeInTheDocument()
     })
+    expect(screen.getByText(/a requisição chegou ao servidor, mas não pôde ser processada/i))
+      .toBeInTheDocument()
   })
 
   it('should handle network errors with a safe generic message', async () => {
@@ -323,6 +332,7 @@ describe('Code Input and Editing', () => {
     await waitFor(() => {
       expect(screen.getByText(/não foi possível comunicar com o servidor/i)).toBeInTheDocument()
     })
+    expect(screen.getByText(/o frontend não conseguiu alcançar a api/i)).toBeInTheDocument()
     expect(screen.queryByText(/network error/i)).not.toBeInTheDocument()
   })
 
@@ -341,6 +351,7 @@ describe('Code Input and Editing', () => {
     await waitFor(() => {
       expect(screen.getByText(/não foi possível interpretar a resposta do servidor/i)).toBeInTheDocument()
     })
+    expect(screen.getByText(/esperava um json com o resultado da análise/i)).toBeInTheDocument()
     expect(screen.queryByText(/unexpected parser details/i)).not.toBeInTheDocument()
   })
 
@@ -474,7 +485,11 @@ describe('Analysis result tabs', () => {
     expect(document.getElementById('result-panel-tokens').hidden).toBe(true)
     expect(document.getElementById('result-panel-ast').hidden).toBe(false)
     expect(screen.getByText('1 nó(s) · profundidade 0')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /como ler a árvore/i })).toBeInTheDocument()
+
+    const explicacao = screen.getByText('Como ler a árvore').closest('details')
+    expect(explicacao).not.toBeNull()
+    expect(explicacao).not.toHaveAttribute('open')
+    expect(explicacao).toHaveTextContent(/o nó Programa é a raiz/i)
   })
 
   it('shows syntax errors in a distinct band with the violated rule', async () => {
@@ -512,6 +527,8 @@ describe('Analysis result tabs', () => {
     expect(screen.getByText(/Declaracao →/i)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /erros léxicos \(1\)/i })).toBeInTheDocument()
     expect(document.querySelector('.syntax-errors')).not.toBeNull()
+    expect(document.querySelector('.syntax-errors .error-explanation'))
+      .toHaveTextContent(/a ordem ou a combinação deles não forma uma construção prevista/i)
     expect(document.querySelector('.lexical-errors')).not.toBeNull()
 
     fireEvent.click(screen.getByRole('tab', { name: 'AST' }))
@@ -564,6 +581,7 @@ describe('Analysis result tabs', () => {
 
     expect(global.fetch).not.toHaveBeenCalled()
     expect(screen.getByText(/excede o limite de 10000 caracteres/i)).toBeInTheDocument()
+    expect(screen.getByText(/o limite mantém a análise rápida/i)).toBeInTheDocument()
   })
 })
 

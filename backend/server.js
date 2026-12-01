@@ -3,7 +3,7 @@ const cors = require('cors');
 const { scan } = require('./lexer');
 const { parse } = require('./parser');
 const app = express();
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 const MAX_CODE_LENGTH = 10000;
 
 app.use(cors());

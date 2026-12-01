@@ -949,46 +949,67 @@ body {
   margin: 0
 }
 
-/* Barra de rolagem personalizada da área de resultado: linha fina, trilho
-   transparente e sem setas. No Firefox usamos as propriedades padrão; nos
-   navegadores WebKit/Blink, os pseudo-elementos. */
+/* Barra de rolagem personalizada de todas as áreas roláveis: linha fina,
+   trilho transparente e sem setas. No Firefox usamos as propriedades padrão;
+   nos navegadores WebKit/Blink, os pseudo-elementos. */
 @supports not selector(::-webkit-scrollbar) {
   .output-area,
-  .token-table-wrapper {
+  .token-table-wrapper,
+  .source-snapshot,
+  .ast-code,
+  .code-input {
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
   }
 }
 
 .output-area::-webkit-scrollbar,
-.token-table-wrapper::-webkit-scrollbar {
+.token-table-wrapper::-webkit-scrollbar,
+.source-snapshot::-webkit-scrollbar,
+.ast-code::-webkit-scrollbar,
+.code-input::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 .output-area::-webkit-scrollbar-track,
-.token-table-wrapper::-webkit-scrollbar-track {
+.token-table-wrapper::-webkit-scrollbar-track,
+.source-snapshot::-webkit-scrollbar-track,
+.ast-code::-webkit-scrollbar-track,
+.code-input::-webkit-scrollbar-track {
   background: transparent;
 }
 
 .output-area::-webkit-scrollbar-thumb,
-.token-table-wrapper::-webkit-scrollbar-thumb {
+.token-table-wrapper::-webkit-scrollbar-thumb,
+.source-snapshot::-webkit-scrollbar-thumb,
+.ast-code::-webkit-scrollbar-thumb,
+.code-input::-webkit-scrollbar-thumb {
   background: var(--border);
   border-radius: 999px;
 }
 
 .output-area::-webkit-scrollbar-thumb:hover,
-.token-table-wrapper::-webkit-scrollbar-thumb:hover {
+.token-table-wrapper::-webkit-scrollbar-thumb:hover,
+.source-snapshot::-webkit-scrollbar-thumb:hover,
+.ast-code::-webkit-scrollbar-thumb:hover,
+.code-input::-webkit-scrollbar-thumb:hover {
   background: var(--accent);
 }
 
 .output-area::-webkit-scrollbar-button,
-.token-table-wrapper::-webkit-scrollbar-button {
+.token-table-wrapper::-webkit-scrollbar-button,
+.source-snapshot::-webkit-scrollbar-button,
+.ast-code::-webkit-scrollbar-button,
+.code-input::-webkit-scrollbar-button {
   display: none;
 }
 
 .output-area::-webkit-scrollbar-corner,
-.token-table-wrapper::-webkit-scrollbar-corner {
+.token-table-wrapper::-webkit-scrollbar-corner,
+.source-snapshot::-webkit-scrollbar-corner,
+.ast-code::-webkit-scrollbar-corner,
+.code-input::-webkit-scrollbar-corner {
   background: transparent;
 }
 

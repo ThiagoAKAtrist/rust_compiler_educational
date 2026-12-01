@@ -3,6 +3,8 @@ import { createAstPanel, setupAstView } from './ast-view.js'
 import { createParserPlayer, setupParserPlayer } from './parser-player.js'
 
 const MAX_CODE_LENGTH = 10000
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '')
+
 
 export const examples = {
   'exemplo1': {
@@ -125,7 +127,7 @@ export function setupEventListeners() {
     showOutput('Processando...', 'info')
 
     try {
-      const response = await fetch('http://localhost:5000/api/analyze', {
+      const response = await fetch(`${API_URL}/api/analyze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code })

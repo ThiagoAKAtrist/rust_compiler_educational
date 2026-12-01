@@ -114,28 +114,53 @@ describe('Barras de rolagem', () => {
     )
   })
 
-  it('substitui a barra do resultado por uma linha fina e sem trilho branco', () => {
+  it('substitui as barras de todas as áreas roláveis por uma linha fina e sem trilho branco', () => {
+    const areasRolaveis = [
+      '.output-area',
+      '.token-table-wrapper',
+      '.source-snapshot',
+      '.ast-code',
+      '.code-input'
+    ]
+
+    for (const area of areasRolaveis) {
+      expect(cssNormalizado).toContain(`${area}::-webkit-scrollbar`)
+      expect(cssNormalizado).toContain(`${area}::-webkit-scrollbar-track`)
+      expect(cssNormalizado).toContain(`${area}::-webkit-scrollbar-thumb`)
+      expect(cssNormalizado).toContain(`${area}::-webkit-scrollbar-button`)
+      expect(cssNormalizado).toContain(`${area}::-webkit-scrollbar-corner`)
+    }
+
     expect(cssNormalizado).toMatch(
-      /\.output-area::-webkit-scrollbar,\s*\.token-table-wrapper::-webkit-scrollbar\s*\{[^}]*width:\s*6px/
+      /\.output-area::-webkit-scrollbar,[^}]*width:\s*6px/
     )
     expect(cssNormalizado).toMatch(
-      /\.output-area::-webkit-scrollbar-track,\s*\.token-table-wrapper::-webkit-scrollbar-track\s*\{[^}]*background:\s*transparent/
+      /\.output-area::-webkit-scrollbar-track,[^}]*background:\s*transparent/
     )
     expect(cssNormalizado).toMatch(
-      /\.output-area::-webkit-scrollbar-thumb,\s*\.token-table-wrapper::-webkit-scrollbar-thumb\s*\{[^}]*background:\s*var\(--border\)/
+      /\.output-area::-webkit-scrollbar-thumb,[^}]*background:\s*var\(--border\)/
     )
     expect(cssNormalizado).toMatch(
-      /\.output-area::-webkit-scrollbar-button,\s*\.token-table-wrapper::-webkit-scrollbar-button\s*\{[^}]*display:\s*none/
+      /\.output-area::-webkit-scrollbar-button,[^}]*display:\s*none/
     )
   })
 
-  it('mantém a barra fina no Firefox, fora do seletor WebKit', () => {
+  it('mantém a barra fina no Firefox em todas as áreas roláveis', () => {
     const firefox = cssNormalizado.slice(
       cssNormalizado.indexOf('@supports not selector(::-webkit-scrollbar)')
     )
-    expect(firefox).toMatch(
-      /\.output-area,\s*\.token-table-wrapper\s*\{[^}]*scrollbar-width:\s*thin/
-    )
+    const areasRolaveis = [
+      '.output-area',
+      '.token-table-wrapper',
+      '.source-snapshot',
+      '.ast-code',
+      '.code-input'
+    ]
+
+    for (const area of areasRolaveis) {
+      expect(firefox).toContain(area)
+    }
+    expect(firefox).toMatch(/scrollbar-width:\s*thin/)
     expect(firefox).toMatch(/scrollbar-color:\s*var\(--border\)\s*transparent/)
   })
 })

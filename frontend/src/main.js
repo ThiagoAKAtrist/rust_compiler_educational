@@ -4,6 +4,7 @@ import { createParserPlayer, setupParserPlayer } from './parser-player.js'
 
 const MAX_CODE_LENGTH = 10000
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '')
+let announcerTimer = null
 
 
 export const examples = {
@@ -59,9 +60,12 @@ export function createApp() {
 
       <section class="panel output-panel">
         <h2>Resultado da Análise</h2>
-        <div id="output-area" class="output-area">
+        <div id="output-area" class="output-area" role="region"
+             aria-label="Resultado da análise" tabindex="0">
           <p class="placeholder">Aguardando análise...</p>
         </div>
+        <div id="sr-announcer" class="visually-hidden" role="status"
+             aria-live="polite" aria-atomic="true"></div>
       </section>
     </main>
 
@@ -176,12 +180,42 @@ export function setupEventListeners() {
   })
 }
 
+function announce(message) {
+  const announcer = document.getElementById('sr-announcer')
+  if (!announcer) return
+
+  if (announcerTimer) clearTimeout(announcerTimer)
+  announcer.textContent = ''
+  announcerTimer = setTimeout(() => {
+    announcer.textContent = message
+    announcerTimer = null
+  }, 50)
+}
+
+function resumoAnuncio(data) {
+  const tokens = Array.isArray(data?.tokens) ? data.tokens.length : 0
+  const errosLexicos = Array.isArray(data?.errors) ? data.errors.length : 0
+  const errosSintaticos = Array.isArray(data?.syntaxErrors) ? data.syntaxErrors.length : 0
+  const totalTokens = `${tokens} token${tokens === 1 ? '' : 's'} reconhecido${tokens === 1 ? '' : 's'}`
+
+  if (errosLexicos > 0) {
+    return `Análise concluída com ${errosLexicos} erro${errosLexicos === 1 ? '' : 's'} léxico${errosLexicos === 1 ? '' : 's'}. ${totalTokens}; o parser não foi executado.`
+  }
+
+  if (errosSintaticos > 0) {
+    return `Análise concluída com ${errosSintaticos} erro${errosSintaticos === 1 ? '' : 's'} sintático${errosSintaticos === 1 ? '' : 's'}. ${totalTokens}.`
+  }
+
+  return `Análise concluída com sucesso. ${totalTokens}.`
+}
+
 export function showOutput(message, type, explanation = '') {
   const outputArea = document.getElementById('output-area')
   const explanationMarkup = explanation
     ? `<p class="error-explanation output-error-explanation">${escapeHtml(explanation)}</p>`
     : ''
   outputArea.innerHTML = `<pre class="output-message ${type}">${escapeHtml(message)}</pre>${explanationMarkup}`
+  announce(explanation ? `${message} ${explanation}` : message)
 }
 
 function lexicalMarkup(data, sourceCode = '') {
@@ -283,6 +317,7 @@ function lexicalMarkup(data, sourceCode = '') {
 
 export function showLexicalOutput(data, sourceCode = '') {
   document.getElementById('output-area').innerHTML = lexicalMarkup(data, sourceCode)
+  announce(resumoAnuncio(data))
 }
 
 function syntaxErrorsMarkup(syntaxErrors) {
@@ -298,7 +333,7 @@ function syntaxErrorsMarkup(syntaxErrors) {
   `).join('')
 
   return `
-    <section class="syntax-errors" role="alert" aria-labelledby="syntax-errors-title">
+    <section class="syntax-errors" aria-labelledby="syntax-errors-title">
       <h3 id="syntax-errors-title">Erros sintáticos (${syntaxErrors.length})</h3>
       <p class="error-explanation">Um erro sintático ocorre quando os tokens são
       válidos, mas a ordem ou a combinação deles não forma uma construção prevista
@@ -344,6 +379,7 @@ export function showAnalysisOutput(data, sourceCode = '') {
 
   setupAstView(outputArea)
   setupParserPlayer(outputArea)
+  announce(resumoAnuncio(data))
 }
 
 export function formatOutput(data) {

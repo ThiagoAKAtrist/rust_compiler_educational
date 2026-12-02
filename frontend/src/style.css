@@ -3,6 +3,7 @@
   --bg-panel: #1e293b;
   --bg-input: #0f172a;
   --border: #334155;
+  --border-control: #64748b;
   --border-focus: #38bdf8;
   --text: #f8fafc;
   --text-muted: #94a3b8;
@@ -12,7 +13,7 @@
   --accent-bg: rgba(56, 189, 248, 0.1);
   --success: #22c55e;
   --success-bg: rgba(34, 197, 94, 0.1);
-  --error: #ef4444;
+  --error: #f87171;
   --error-bg: rgba(239, 68, 68, 0.1);
   --info: #fbbf24;
   --info-bg: rgba(251, 191, 36, 0.1);
@@ -24,6 +25,11 @@
 
 * {
   box-sizing: border-box;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 html,
@@ -127,7 +133,7 @@ body {
   font-family: var(--sans);
   background: var(--bg-input);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 6px;
   cursor: pointer;
   transition: border-color 0.2s;
@@ -137,10 +143,10 @@ body {
   border-color: var(--border-focus);
 }
 
-.example-select:focus {
-  outline: none;
+.example-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-bg);
 }
 
 .code-input {
@@ -153,7 +159,7 @@ body {
   line-height: 1.6;
   background: var(--bg-input);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 6px;
   resize: none;
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -165,13 +171,13 @@ body {
 }
 
 .code-input:hover {
-  border-color: #475569;
+  border-color: var(--text-muted);
 }
 
-.code-input:focus {
-  outline: none;
-  border-color: var(--border-focus);
-  box-shadow: 0 0 0 2px var(--accent-bg);
+.code-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: var(--accent);
 }
 
 .analyze-btn {
@@ -255,7 +261,7 @@ body {
 .output-message.error {
   background: var(--error-bg);
   color: var(--error);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  border: 1px solid rgba(248, 113, 113, 0.35);
 }
 
 .output-message.info {
@@ -446,7 +452,7 @@ body {
   padding: 10px 12px;
   color: var(--error);
   background: var(--error-bg);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  border: 1px solid rgba(248, 113, 113, 0.35);
   border-radius: 4px;
 }
 
@@ -489,7 +495,7 @@ body {
   padding: 8px 10px;
   color: var(--error);
   background: var(--error-bg);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  border: 1px solid rgba(248, 113, 113, 0.35);
   border-radius: 4px;
 }
 
@@ -576,7 +582,7 @@ body {
   font-size: 12px;
   color: var(--text);
   background: var(--bg-panel);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -646,9 +652,13 @@ body {
   stroke: var(--error);
 }
 
-.ast-node:hover .ast-node-forma,
-.ast-node:focus-visible .ast-node-forma {
+.ast-node:hover .ast-node-forma {
   stroke-width: 3;
+}
+
+.ast-node:focus-visible .ast-node-forma {
+  stroke: var(--border-focus);
+  stroke-width: 4;
 }
 
 .ast-node:focus-visible {
@@ -727,7 +737,7 @@ body {
   font-size: 12px;
   color: var(--text);
   background: var(--bg-input);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 4px;
 }
 
@@ -737,7 +747,7 @@ body {
   font-size: 12px;
   color: var(--text);
   background: var(--bg-panel);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -818,7 +828,7 @@ body {
   font-size: 12px;
   color: var(--text);
   background: var(--bg-input);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -899,7 +909,7 @@ body {
   font-size: 12px;
   color: var(--text);
   background: var(--bg-input);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 4px;
   cursor: pointer;
 }

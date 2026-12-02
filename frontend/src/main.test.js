@@ -752,3 +752,124 @@ describe('AST tooling integration', () => {
     expect(textarea.selectionEnd).toBe(10)
   })
 })
+
+describe('Acessibilidade da análise', () => {
+  async function montar() {
+    const mod = await import('./main.js')
+    mod.createApp()
+    return {
+      textarea: screen.getByPlaceholderText('Digite ou cole seu código Mini-Rust aqui...'),
+      button: screen.getByRole('button', { name: /analisar código/i }),
+      announcer: document.getElementById('sr-announcer')
+    }
+  }
+
+  it('mantém uma região viva fora do resultado e anuncia o sucesso', async () => {
+    const { textarea, button, announcer } = await montar()
+
+    expect(announcer).toHaveAttribute('role', 'status')
+    expect(announcer).toHaveAttribute('aria-live', 'polite')
+    expect(announcer).toHaveAttribute('aria-atomic', 'true')
+    expect(announcer.closest('#output-area')).toBeNull()
+
+    const outputArea = document.getElementById('output-area')
+    expect(outputArea).toHaveAttribute('role', 'region')
+    expect(outputArea).toHaveAttribute('aria-label', 'Resultado da análise')
+    expect(outputArea).toHaveAttribute('tabindex', '0')
+
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({
+        status: 'success',
+        message: 'Análise concluída',
+        success: true,
+        tokens: [
+          { tipo: 'PALAVRA_RESERVADA', lexema: 'let', linha: 1, coluna: 1 },
+          { tipo: 'IDENTIFICADOR', lexema: 'x', linha: 1, coluna: 5 }
+        ],
+        errors: [],
+        syntaxErrors: [],
+        ast: null,
+        parserExecutado: true
+      })
+    })
+
+    fireEvent.input(textarea, { target: { value: 'let x;' } })
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      expect(announcer).toHaveTextContent(/análise concluída com sucesso/i)
+      expect(announcer).toHaveTextContent(/2 tokens reconhecidos/i)
+    })
+  })
+
+  it('resume erros léxicos e sintáticos para leitores de tela', async () => {
+    const { textarea, button, announcer } = await montar()
+
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({
+        status: 'success',
+        success: false,
+        tokens: [{ tipo: 'IDENTIFICADOR', lexema: 'x', linha: 1, coluna: 1 }],
+        errors: [{ tipo: 'ERRO_LEXICO', lexema: '@', linha: 1, coluna: 9, mensagem: 'Caractere não reconhecido' }],
+        syntaxErrors: [],
+        ast: null,
+        parserExecutado: false
+      })
+    })
+
+    fireEvent.input(textarea, { target: { value: 'let x = @;' } })
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      expect(announcer).toHaveTextContent(/1 erro léxico/i)
+      expect(announcer).toHaveTextContent(/o parser não foi executado/i)
+      expect(button).not.toBeDisabled()
+    })
+
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({
+        status: 'success',
+        success: false,
+        tokens: [{ tipo: 'PALAVRA_RESERVADA', lexema: 'let', linha: 1, coluna: 1 }],
+        errors: [],
+        syntaxErrors: [{
+          tipo: 'ERRO_SINTATICO',
+          lexema: '}',
+          linha: 1,
+          coluna: 23,
+          mensagem: "Era esperado ';'",
+          regra: 'Declaracao'
+        }],
+        ast: null,
+        parserExecutado: true
+      })
+    })
+
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      expect(announcer).toHaveTextContent(/1 erro sintático/i)
+      expect(announcer).toHaveTextContent(/1 token reconhecido/i)
+    })
+  })
+
+  it('anuncia falhas de entrada e de comunicação', async () => {
+    const { textarea, button, announcer } = await montar()
+
+    fireEvent.click(button)
+    await waitFor(() => {
+      expect(announcer).toHaveTextContent(/informe um código-fonte antes de solicitar a análise/i)
+    })
+
+    global.fetch.mockRejectedValueOnce(new Error('Network error'))
+    fireEvent.input(textarea, { target: { value: 'fn main() {}' } })
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      expect(announcer).toHaveTextContent(/não foi possível comunicar com o servidor/i)
+    })
+  })
+})

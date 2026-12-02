@@ -283,6 +283,19 @@ A interface organiza o resultado em três abas:
 Todo texto dinâmico é escapado, e a interface também impõe o limite de 10.000
 caracteres antes de enviar a requisição.
 
+### Acessibilidade
+
+* O resultado da análise e os erros são anunciados por uma região
+  `role="status"`/`aria-live="polite"`, sem duplicar o conteúdo visual.
+* A área de resultado é uma região focável (`role="region"`, `aria-label` e
+  `tabindex="0"`) para permitir rolagem por teclado.
+* Botões, abas, seletores, editor, accordions e nós da AST têm indicador de foco
+  visível e consistente.
+* Os textos e as cores semânticas mantêm contraste mínimo WCAG AA; os limites
+  dos controles usam `--border-control` para atingir 3:1 contra o painel.
+* Abas usam ARIA, accordions usam `<details>` nativo, a tabela de tokens tem
+  `caption` e a AST gráfica possui alternativa textual.
+
 ---
 
 ## ✅ Testes, resultados e limitações

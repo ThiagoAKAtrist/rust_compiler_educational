@@ -21,6 +21,43 @@ function bloco(seletor) {
   return encontrado[1]
 }
 
+const raiz = cssNormalizado.match(/:root\s*\{([^}]*)\}/)[1]
+
+function variavel(nome) {
+  const encontrada = raiz.match(new RegExp(`--${nome}:\\s*([^;]+);`))
+  if (!encontrada) throw new Error(`Variável CSS "--${nome}" não encontrada`)
+  return encontrada[1].trim()
+}
+
+function canais(hex) {
+  return [1, 3, 5].map((inicio) => parseInt(hex.slice(inicio, inicio + 2), 16))
+}
+
+function linear(canal) {
+  const valor = canal / 255
+  return valor <= 0.03928 ? valor / 12.92 : ((valor + 0.055) / 1.055) ** 2.4
+}
+
+function luminancia(hex) {
+  const [r, g, b] = canais(hex)
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+}
+
+function contraste(corA, corB) {
+  const a = luminancia(corA)
+  const b = luminancia(corB)
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
+
+function comporSobre(corRgba, fundoHex) {
+  const [r, g, b, alfa] = corRgba.match(/[\d.]+/g).map(Number)
+  const fundo = canais(fundoHex)
+  const misturado = [r, g, b].map((canal, indice) =>
+    Math.round(canal * alfa + fundo[indice] * (1 - alfa))
+  )
+  return `#${misturado.map((canal) => canal.toString(16).padStart(2, '0')).join('')}`
+}
+
 describe('Altura fixa da página e rolagem interna do resultado', () => {
   it('limita a página à viewport e contém o crescimento nos painéis', () => {
     expect(bloco('html, body')).toMatch(/height:\s*100%/)
@@ -162,5 +199,35 @@ describe('Barras de rolagem', () => {
     }
     expect(firefox).toMatch(/scrollbar-width:\s*thin/)
     expect(firefox).toMatch(/scrollbar-color:\s*var\(--border\)\s*transparent/)
+  })
+})
+
+describe('Contraste e foco', () => {
+  it('mantém contraste WCAG AA para textos, cores semânticas e erros', () => {
+    const fundoErro = comporSobre(variavel('error-bg'), variavel('bg-panel'))
+
+    expect(contraste(variavel('text'), variavel('bg'))).toBeGreaterThanOrEqual(7)
+    expect(contraste(variavel('text-muted'), variavel('bg-panel'))).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(variavel('accent'), variavel('bg-panel'))).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(variavel('success'), variavel('bg-panel'))).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(variavel('info'), variavel('bg-panel'))).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(variavel('error'), fundoErro)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('garante limite visível e indicador de foco consistente', () => {
+    expect(contraste(variavel('border-control'), variavel('bg-panel'))).toBeGreaterThanOrEqual(3)
+    expect(bloco(':focus-visible')).toMatch(/outline:\s*2px solid var\(--accent\)/)
+    expect(bloco('.example-select:focus-visible')).toMatch(
+      /outline:\s*2px solid var\(--accent\)/
+    )
+    expect(bloco('.code-input:focus-visible')).toMatch(
+      /outline:\s*2px solid var\(--accent\)/
+    )
+    expect(bloco('.ast-node:focus-visible .ast-node-forma')).toMatch(
+      /stroke:\s*var\(--border-focus\)/
+    )
+    expect(bloco('.ast-node:focus-visible .ast-node-forma')).toMatch(
+      /stroke-width:\s*4/
+    )
   })
 })
